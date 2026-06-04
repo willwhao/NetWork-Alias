@@ -7,8 +7,10 @@ Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** �
 | 功能 | 说明 |
 |------|------|
 | 网络捕获 | 使用 `chrome.devtools.network.onRequestFinished` 自动记录请求 |
-| 请求列表 | 左侧展示名称/别名、状态码、耗时；失败请求红色高亮 |
-| 详情面板 | 右侧 Tab：响应内容、响应头、请求内容、请求头、调用链 |
+| 请求列表 | 接口名 + **Path** + 别名（或「双击设置别名」）；失败请求红色高亮 |
+| Path 列 | 表格显示完整路径（如 `/system/user/getInfo`），可排序、可过滤；表头右键可隐藏 |
+| 详情面板 | 右侧 Tab：**概要**（General）、响应/请求内容与头、调用链 |
+| 概要 General | 请求 URL、方法、状态码、远程地址、Referrer Policy（对齐 Chrome） |
 | 调用链 | Request call stack + Request initiator chain（对齐 Network Initiator） |
 | 多类型预览 | 响应支持图片/图标/CSS/HTML/JSON 等格式化展示 |
 | Preview / Response | 响应/请求可切换格式化预览与原始数据；支持复制内容与 URL |
@@ -38,12 +40,12 @@ Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** �
 
 - **查看详情**：点击左侧列表中的请求
 - **切换内容**：在右侧详情区顶部选择 Tab（响应/请求/头/调用链等）
-- **编辑别名**：双击列表项中的「双击设置别名」/「双击编辑别名」区域
+- **编辑别名**：双击列表项（或「双击设置别名」提示行）进入编辑；有别名时第二行显示别名文案
 
 ## 别名使用说明
 
 - **存储键**：`GET https://example.com/api/user/info`（方法 + 源 + 路径，不含 query）
-- **显示规则**：有别名时列表主行显示别名，下方显示原名称；无别名时主行显示 URL 路径末段
+- **显示规则**：上行始终为 URL 路径末段（接口名）；下行有别名则显示别名，无别名则显示「双击设置别名」
 - 同一接口再次请求时会自动显示已保存的别名
 - 清空别名：编辑时删除文字后回车/失焦即可
 
@@ -109,6 +111,7 @@ netWork_alias/
         ├── table-columns.js     # 列配置（历史兼容）
         ├── utils.js             # 工具、资源分类、搜索匹配
         ├── initiator.js         # 调用链解析与展示
+        ├── general-info.js      # 概要 General
         ├── content-renderer.js  # 多类型内容预览
         ├── body-actions.js      # Preview/Response 复制操作
         ├── import-aliases.js    # 别名导入解析
@@ -120,15 +123,19 @@ netWork_alias/
 
 | 项目 | 值 |
 |------|-----|
-| 当前版本 | **1.5.8** |
+| 当前版本 | **1.6.2** |
 | 插件显示名（manifest） | Network Alias |
 | DevTools 面板标题 | Network Alias |
-| 面板内显示版本 | 1.5.8（`panel.html` 工具栏） |
+| 面板内显示版本 | 1.6.2（`panel.html` 工具栏） |
 
 ### 更新记录（1.5.x）
 
 | 版本 | 变更摘要 |
 |------|----------|
+| **1.6.2** | 修复 Path 列无法通过表头菜单隐藏的问题 |
+| **1.6.1** | 详情 Tab「概要」：General 五项（URL/方法/状态/远程地址/Referrer Policy） |
+| **1.6.0** | 新增 Path 列；修复分栏双击设别名被第二次 click 打断 |
+| **1.5.9** | 侧栏列表：接口名置顶加大；别名与提示二选一；修复分栏双击设别名 |
 | **1.5.8** | 修复搜索黄底误铺满 Object/Array 区域，仅叶子行高亮 |
 | **1.5.7** | JSON 搜索按行高亮：仅键名命中、黄底横跨整行 |
 | **1.5.3** | URL 过滤与 JSON 搜索支持全字匹配（持久化） |

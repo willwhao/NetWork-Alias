@@ -4,7 +4,8 @@
 (function (global) {
   /** @type {Array<{id:string,label:string,defaultWidth:number,minWidth:number,sortType:string,openSplit?:boolean}>} */
   const TABLE_COLUMNS = [
-    { id: 'name', label: '名称', defaultWidth: 140, minWidth: 64, sortType: 'string', openSplit: true },
+    { id: 'name', label: '名称', defaultWidth: 120, minWidth: 64, sortType: 'string', openSplit: true },
+    { id: 'path', label: 'Path', defaultWidth: 240, minWidth: 120, sortType: 'string' },
     { id: 'alias', label: '别名', defaultWidth: 120, minWidth: 64, sortType: 'string' },
     { id: 'status', label: '状态码', defaultWidth: 72, minWidth: 52, sortType: 'number' },
     { id: 'parser', label: '解析器', defaultWidth: 72, minWidth: 52, sortType: 'string' },
@@ -40,6 +41,7 @@
     const valid = new Set(TABLE_COLUMNS.map((c) => c.id));
     let list = (saved || []).filter((id) => valid.has(id));
     if (!list.length) list = [...DEFAULT_VISIBLE_COLUMNS];
+    // 名称列建议保留；Path 等其余列可通过表头右键自由显隐
     if (!list.includes('name')) list.unshift('name');
     return list;
   }
@@ -56,7 +58,9 @@
   function getSortValue(record, colId) {
     switch (colId) {
       case 'name':
-        return (record.alias || record.name || '').toLowerCase();
+        return (record.name || '').toLowerCase();
+      case 'path':
+        return (record.path || '').toLowerCase();
       case 'alias':
         return (record.alias || '').toLowerCase();
       case 'status':

@@ -454,7 +454,7 @@ body {
   background: #ffebee;
 }
 
-.request-list li.row-failed .item-primary,
+.request-list li.row-failed .item-name,
 .request-list li.row-failed .item-meta {
   color: #c62828;
 }
@@ -463,37 +463,57 @@ body {
   background: #ffcdd2;
 }
 
-.request-list .item-primary {
-  font-weight: 500;
-  word-break: break-all;
-  color: #333;
-}
-
-/* 已设置别名时，主行显示别名（蓝色） */
-.request-list li.has-alias-item .item-primary {
-  color: #1565c0;
-}
-
+/* 接口名（英文）：主信息，字号较大 */
 .request-list .item-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
   word-break: break-all;
-  color: #333;
+  color: #1a1a1a;
 }
 
-.request-list .item-name.has-alias {
+.request-list .item-path {
   font-size: 11px;
-  color: #666;
+  line-height: 1.3;
+  margin-top: 2px;
+  word-break: break-all;
+  color: #5c6bc0;
+  font-family: Consolas, Monaco, monospace;
+}
+
+.data-table .path-cell {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* 别名描述 或 双击提示，只显示其一 */
+.request-list .item-alias-slot {
+  font-size: 11px;
+  line-height: 1.35;
+  margin-top: 3px;
+  word-break: break-all;
+  cursor: text;
+}
+
+.request-list .item-alias-slot.has-alias {
+  color: #1565c0;
   font-weight: 400;
 }
 
-.request-list .item-alias {
-  font-size: 11px;
-  color: #1565c0;
-  margin-top: 2px;
-}
-
-.request-list .item-alias.muted {
+.request-list .item-alias-slot.is-hint,
+.request-list .item-alias-slot .alias-hint {
   color: #999;
   font-style: italic;
+}
+
+.request-list .item-alias-slot .alias-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 11px;
+  padding: 2px 4px;
+  border: 1px solid #90caf9;
+  border-radius: 2px;
 }
 
 .request-list .item-meta {
@@ -569,6 +589,64 @@ body {
   flex: 1;
   overflow: auto;
   padding: 8px;
+}
+
+/* ---------- 概要（General，对齐 Chrome Network） ---------- */
+.general-panel {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.general-section-title {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.general-kv {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 8px;
+}
+
+.general-kv dt {
+  margin: 0;
+  color: #5f6368;
+  font-weight: 400;
+}
+
+.general-kv dd {
+  margin: 0;
+  color: #202124;
+  word-break: break-all;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.general-kv .general-url {
+  color: #1565c0;
+  font-family: Consolas, Monaco, monospace;
+}
+
+.general-status-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 4px;
+}
+
+.general-status-dot.ok {
+  background: #0f9d58;
+}
+
+.general-status-dot.fail {
+  background: #d93025;
 }
 
 .path-hint {

@@ -8,6 +8,7 @@
   const {
     buildAliasKey,
     extractDisplayName,
+    extractUrlPath,
     loadAliases,
     saveAlias,
     mergeAliases,
@@ -48,6 +49,7 @@
   } = NeTableColumns;
 
   const { parseInitiator, renderInitiatorView } = NeInitiator;
+  const { buildGeneralFromHar, renderGeneralView } = NeGeneralInfo;
   const {
     usesJsonTree,
     renderBodyContent,
@@ -79,6 +81,8 @@
   let sortDirection = null;
   /** @type {'preview'|'raw'} 响应/请求内容子 Tab */
   let bodySubTab = 'preview';
+  /** 双击设别名后短暂忽略列表 click，避免第二次 click 触发 render 关掉输入框 */
+  let suppressListClickUntil = 0;
   /** 全字匹配（顶部 URL 过滤与详情 JSON 搜索共用，持久化） */
   let wholeWordMatch = false;
 
@@ -666,6 +670,12 @@
   /** 更新路径提示：请求 Tab 下拆分 baseUrl 与 Query */
   function updatePathHint(record) {
     if (!pathHint) return;
+    if (activeTab === 'general') {
+      pathHint.textContent = '';
+      pathHint.hidden = true;
+      return;
+    }
+    pathHint.hidden = false;
     if (activeTab === 'request' && record.queryParamsList && record.queryParamsList.length) {
       pathHint.innerHTML = '';
       const method = document.createElement('span');
@@ -709,6 +719,8 @@
     switch (colId) {
       case 'name':
         return escapeHtml(r.name);
+      case 'path':
+        return `<span class="path-cell" title="${escapeHtml(r.url)}">${escapeHtml(r.path || '/')}</span>`;
       case 'alias':
         return `<span class="alias-cell ${r.alias ? '' : 'empty'}">${escapeHtml(r.alias || '双击编辑')}</span>`;
       case 'status':
@@ -759,6 +771,7 @@
       const aliasKey = buildAliasKey(method, url);
       const urlParts = parseUrlQueryParams(url);
       const name = extractDisplayName(url);
+      const path = extractUrlPath(url);
       const mime = (res.content && res.content.mimeType) || '';
       const size = (res.content && res.content.size) != null ? res.content.size : 0;
       const startMs = new Date(entry.startedDateTime).getTime();
@@ -770,6 +783,7 @@
         aliasKey,
         alias: aliases[aliasKey] || '',
         name,
+        path,
         url,
         urlBase: urlParts.baseUrl,
         queryParams: urlParts.object,
@@ -786,6 +800,7 @@
         size,
         requestHeaders: headersToObject(req.headers),
         responseHeaders: headersToObject(res.headers),
+        general: buildGeneralFromHar(entry, url, method, res, headersToObject(req.headers)),
         requestBody: null,
         responseBody: null,
         responseRaw: '',
@@ -847,7 +862,7 @@
     const q = getFilterText();
     if (!q) return list;
     return list.filter((r) => {
-      const hay = [r.url, r.name, r.alias, r.method, String(r.status)].join(' ');
+      const hay = [r.url, r.path, r.name, r.alias, r.method, String(r.status)].join(' ');
       return textMatchesSearch(hay, q, {
         caseSensitive: false,
         fuzzy: false,
@@ -931,21 +946,42 @@
       li.classList.toggle('selected', r.id === selectedId);
       li.classList.toggle('row-failed', !!r.failed);
       li.classList.toggle('has-alias-item', !!r.alias);
-      // 有别名时：主行显示别名，次行显示原名；无别名时主行显示原名
-      const primaryText = r.alias || r.name;
-      const showOriginName = !!r.alias;
+      // 上行：接口名；中行：Path；下行：别名或「双击设置别名」二选一
+      const aliasLine = r.alias
+        ? escapeHtml(r.alias)
+        : '<span class="alias-hint">双击设置别名</span>';
       li.innerHTML = `
-        <div class="item-primary">${escapeHtml(primaryText)}</div>
-        ${showOriginName ? `<div class="item-name has-alias">${escapeHtml(r.name)}</div>` : ''}
-        <div class="item-alias ${r.alias ? '' : 'muted'}">${escapeHtml(r.alias ? '双击编辑别名' : '双击设置别名')}</div>
+        <div class="item-name">${escapeHtml(r.name)}</div>
+        <div class="item-path" title="${escapeHtml(r.url)}">${escapeHtml(r.path || '/')}</div>
+        <div class="item-alias-slot ${r.alias ? 'has-alias' : 'is-hint'}">${aliasLine}</div>
         <div class="item-meta"><span class="item-status">${r.status}</span> · ${escapeHtml(formatDuration(r.duration))}</div>
       `;
-      li.addEventListener('click', () => selectRecord(r.id));
-      const aliasEl = li.querySelector('.item-alias');
-      aliasEl.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        startAliasEdit(r, aliasEl);
+      const slot = li.querySelector('.item-alias-slot');
+
+      li.addEventListener('click', (e) => {
+        if (Date.now() < suppressListClickUntil) return;
+        if (e.target.closest('.alias-input')) return;
+        selectRecord(r.id);
       });
+
+      // DevTools 中 dblclick 常不可靠：用第二次 mousedown 进入编辑，并屏蔽紧随的 click 触发的 render
+      if (slot) {
+        slot.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          if (e.detail === 2) {
+            e.preventDefault();
+            suppressListClickUntil = Date.now() + 500;
+            startAliasEdit(r, slot);
+          }
+        });
+        slot.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressListClickUntil = Date.now() + 500;
+          startAliasEdit(r, slot);
+        });
+      }
+
       requestList.appendChild(li);
     });
   }
@@ -954,6 +990,7 @@
    * 开始编辑别名（行内输入框）
    */
   function startAliasEdit(record, anchorEl) {
+    if (!anchorEl || anchorEl.querySelector('.alias-input')) return;
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'alias-input';
@@ -984,8 +1021,10 @@
 
     anchorEl.innerHTML = '';
     anchorEl.appendChild(input);
-    input.focus();
-    input.select();
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
   }
 
   function getSelectedRecord() {
@@ -1008,10 +1047,30 @@
 
     updateDetailToolbarVisibility(r);
 
+    if (activeTab === 'general') {
+      if (bodySubRow) bodySubRow.hidden = true;
+      if (detailToolbar) detailToolbar.classList.add('hidden');
+      hideBodyActionBar(bodyActionBar);
+      pathHint.hidden = true;
+      const generalInfo =
+        r.general ||
+        buildGeneralFromHar(
+          {},
+          r.url,
+          r.method,
+          { status: r.status, statusText: '' },
+          r.requestHeaders
+        );
+      renderGeneralView(detailContent, generalInfo);
+      searchCount.textContent = '0个结果';
+      return;
+    }
+
     if (activeTab === 'initiator') {
       if (bodySubRow) bodySubRow.hidden = true;
       if (detailToolbar) detailToolbar.classList.add('hidden');
       hideBodyActionBar(bodyActionBar);
+      if (pathHint) pathHint.hidden = false;
       const initData = parseInitiator(
         { _initiator: r.initiatorRaw },
         records,
@@ -1076,10 +1135,11 @@
   function exportData() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      version: '1.5.1',
+      version: '1.6.1',
       aliases,
       records: records.map((r) => ({
         name: r.name,
+        path: r.path,
         alias: r.alias,
         aliasKey: r.aliasKey,
         url: r.url,

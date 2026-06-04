@@ -39,6 +39,32 @@
     }
   }
 
+  /**
+   * 从 URL 提取路径（不含 query），用于表格 Path 列
+   * @param {string} url
+   * @returns {string}
+   */
+  function extractUrlPath(url) {
+    try {
+      const u = new URL(url);
+      const p = u.pathname || '/';
+      return decodeURIComponent(p);
+    } catch {
+      const s = String(url);
+      const q = s.indexOf('?');
+      const base = q >= 0 ? s.slice(0, q) : s;
+      const m = base.match(/^[a-z]+:\/\/[^/]+(\/[^#]*)?/i);
+      if (m && m[1]) {
+        try {
+          return decodeURIComponent(m[1]);
+        } catch {
+          return m[1];
+        }
+      }
+      return '/';
+    }
+  }
+
   /** @returns {Promise<Record<string, string>>} */
   function loadAliases() {
     return new Promise((resolve) => {
@@ -131,6 +157,7 @@
   global.NeStorage = {
     buildAliasKey,
     extractDisplayName,
+    extractUrlPath,
     loadAliases,
     saveAlias,
     mergeAliases,

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Network Alias",
-  "version": "1.5.8",
+  "version": "1.6.2",
   "description": "DevTools 网络别名工具：捕获 XHR/Fetch，JSON 树查看，接口别名持久化",
   "devtools_page": "devtools.html",
   "permissions": ["storage"],

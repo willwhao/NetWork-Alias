@@ -25,7 +25,7 @@
         保留记录
       </label>
       <div class="toolbar-right">
-        <span>版本: 1.5.8</span>
+        <span>版本: 1.6.2</span>
       </div>
     </div>
     <div class="resource-filters" id="resourceFilters" role="tablist" aria-label="资源类型过滤"></div>
@@ -58,6 +58,7 @@
           <div class="detail-pane-head">
             <button type="button" class="split-close-btn" id="btnCloseSplit" title="返回表格视图">×</button>
             <div class="detail-tabs" id="detailTabs">
+            <button type="button" data-tab="general">概要</button>
             <button type="button" data-tab="response" class="active">响应内容</button>
             <button type="button" data-tab="responseHeaders">响应头</button>
             <button type="button" data-tab="request">请求内容</button>
@@ -103,6 +104,7 @@
   <script src="lib/table-columns.js"></script>
   <script src="lib/storage.js"></script>
   <script src="lib/initiator.js"></script>
+  <script src="lib/general-info.js"></script>
   <script src="lib/content-renderer.js"></script>
   <script src="lib/body-actions.js"></script>
   <script src="lib/import-aliases.js"></script>
