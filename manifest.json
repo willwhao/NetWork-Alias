@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Network Alias",
+  "version": "1.5.8",
+  "description": "DevTools 网络别名工具：捕获 XHR/Fetch，JSON 树查看，接口别名持久化",
+  "devtools_page": "devtools.html",
+  "permissions": ["storage"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

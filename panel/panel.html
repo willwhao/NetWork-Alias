@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Alias</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+      <div class="filter-input-wrap">
+        <input type="text" id="filterInput" placeholder="用url进行过滤" title="支持 URL、名称、别名；可勾选全字匹配">
+        <button type="button" class="filter-clear-btn" id="btnFilterClear" title="清空过滤" hidden>×</button>
+      </div>
+      <label class="filter-match-opt" title="仅匹配完整单词，避免 user 命中 username">
+        <input type="checkbox" id="filterWholeWord"> 全字
+      </label>
+      <button type="button" class="btn-icon" id="btnClear" title="清空记录">⊘</button>
+      <button type="button" class="btn-icon" id="btnExport" title="导出记录与别名">⬇</button>
+      <button type="button" class="btn-icon" id="btnImportAliases" title="导入别名 JSON">⬆</button>
+      <label>
+        <input type="checkbox" id="preserveLog">
+        保留记录
+      </label>
+      <div class="toolbar-right">
+        <span>版本: 1.5.8</span>
+      </div>
+    </div>
+    <div class="resource-filters" id="resourceFilters" role="tablist" aria-label="资源类型过滤"></div>
+    <div class="hint-bar">
+      关闭按钮在右侧详情栏；GET 请求会展示 URL Query 参数；Preview/Response 旁可复制内容。
+    </div>
+
+    <div class="main-area">
+      <!-- 表格视图 -->
+      <div class="table-wrap active" id="tableWrap">
+        <table class="data-table" id="dataTable">
+          <colgroup id="tableColgroup"></colgroup>
+          <thead>
+            <tr id="tableHeadRow"></tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 分栏视图 -->
+      <div class="split-wrap" id="splitWrap">
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-header">
+            <span class="sidebar-title">名称 / 别名</span>
+          </div>
+          <ul class="request-list" id="requestList"></ul>
+        </aside>
+        <div class="sidebar-resizer" id="sidebarResizer" title="拖动调整左侧宽度"></div>
+        <section class="detail-pane">
+          <div class="detail-pane-head">
+            <button type="button" class="split-close-btn" id="btnCloseSplit" title="返回表格视图">×</button>
+            <div class="detail-tabs" id="detailTabs">
+            <button type="button" data-tab="response" class="active">响应内容</button>
+            <button type="button" data-tab="responseHeaders">响应头</button>
+            <button type="button" data-tab="request">请求内容</button>
+            <button type="button" data-tab="requestHeaders">请求头</button>
+            <button type="button" data-tab="initiator">调用链</button>
+            </div>
+          </div>
+          <div class="detail-toolbar" id="detailToolbar">
+            <span>搜索节点:</span>
+            <input type="text" id="nodeSearch" placeholder="通过键/值查询节点">
+            <label><input type="checkbox" id="searchCase"> Aa</label>
+            <label><input type="checkbox" id="searchFuzzy"> 模糊查找</label>
+            <label title="仅匹配完整单词；开启模糊查找时不生效">
+              <input type="checkbox" id="searchWholeWord"> 全字匹配
+            </label>
+            <label><input type="checkbox" id="searchLoop"> 循环</label>
+            <span class="search-nav">
+              <span id="searchCount">0个结果</span>
+              <button type="button" id="searchPrev">↑</button>
+              <button type="button" id="searchNext">↓</button>
+            </span>
+          </div>
+          <div class="path-hint" id="pathHint"></div>
+          <div class="body-sub-row" id="bodySubRow" hidden>
+            <div class="body-sub-tabs" id="bodySubTabs">
+              <button type="button" data-subtab="preview" class="active">Preview</button>
+              <button type="button" data-subtab="raw">Response</button>
+            </div>
+            <div class="body-action-bar" id="bodyActionBar"></div>
+          </div>
+          <div class="detail-content" id="detailContent"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">0 / 0 记录</div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json" hidden>
+  <div id="columnMenu" class="column-menu" hidden></div>
+
+  <script src="lib/utils.js"></script>
+  <script src="lib/table-columns.js"></script>
+  <script src="lib/storage.js"></script>
+  <script src="lib/initiator.js"></script>
+  <script src="lib/content-renderer.js"></script>
+  <script src="lib/body-actions.js"></script>
+  <script src="lib/import-aliases.js"></script>
+  <script src="lib/json-context-menu.js"></script>
+  <script src="lib/json-tree.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>
