@@ -1,0 +1,25 @@
+{
+  "description": "Network Alias 接口别名导入示例（可通过面板 ⬆ 按钮导入）",
+  "aliases": {
+    "GET /system/menu/getRouters": "获取路由菜单",
+    "GET /system/user/getInfo": "当前用户信息",
+    "GET /system/dict/data/type/dataset_type": "数据集类型字典",
+    "PUT /vsp-metadata/datasets": "保存数据集",
+    "DELETE /vsp-metadata/datasets": "删除数据集"
+  },
+  "comment": "导入时会自动规范化：含 https://host 的旧键也会转为 METHOD + 路径",
+  "records": [
+    {
+      "method": "GET",
+      "url": "http://192.168.11.21:8080/system/user/getInfo",
+      "alias": "当前用户信息",
+      "comment": "存储键为 GET /system/user/getInfo，与 192.168.11.120 等环境共用"
+    },
+    {
+      "method": "DELETE",
+      "url": "https://example.com/vsp-metadata/datasets/119",
+      "alias": "删除数据集",
+      "comment": "存储键为 DELETE /vsp-metadata/datasets，117/118/119 共用"
+    }
+  ]
+}

@@ -25,12 +25,12 @@
         保留记录
       </label>
       <div class="toolbar-right">
-        <span>版本: 1.6.2</span>
+        <span>版本: 1.6.7</span>
       </div>
     </div>
     <div class="resource-filters" id="resourceFilters" role="tablist" aria-label="资源类型过滤"></div>
     <div class="hint-bar">
-      关闭按钮在右侧详情栏；GET 请求会展示 URL Query 参数；Preview/Response 旁可复制内容。
+      GET 请求会展示 URL Query 参数；multipart 表单以 Form Data 展示；Preview/Response 旁可复制内容。
     </div>
 
     <div class="main-area">
@@ -60,8 +60,8 @@
             <div class="detail-tabs" id="detailTabs">
             <button type="button" data-tab="general">概要</button>
             <button type="button" data-tab="response" class="active">响应内容</button>
-            <button type="button" data-tab="responseHeaders">响应头</button>
             <button type="button" data-tab="request">请求内容</button>
+            <button type="button" data-tab="responseHeaders">响应头</button>
             <button type="button" data-tab="requestHeaders">请求头</button>
             <button type="button" data-tab="initiator">调用链</button>
             </div>
@@ -105,6 +105,7 @@
   <script src="lib/storage.js"></script>
   <script src="lib/initiator.js"></script>
   <script src="lib/general-info.js"></script>
+  <script src="lib/form-data.js"></script>
   <script src="lib/content-renderer.js"></script>
   <script src="lib/body-actions.js"></script>
   <script src="lib/import-aliases.js"></script>

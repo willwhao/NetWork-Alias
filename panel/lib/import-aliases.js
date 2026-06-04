@@ -15,9 +15,9 @@
       return map;
     }
 
-    // 1. 顶层 aliases 对象
+    // 1. 顶层 aliases 对象（键规范化为 METHOD + 去 ID 路径）
     if (json.aliases && typeof json.aliases === 'object' && !Array.isArray(json.aliases)) {
-      mergeAliasObject(map, json.aliases);
+      mergeAliasObject(map, json.aliases, buildAliasKey);
     }
 
     // 2. records 数组（导出后改 alias 再导入 — records 覆盖 aliases）
@@ -51,7 +51,8 @@
         if (metaKeys.has(k)) return;
         const v = json[k];
         if (HTTP_KEY_RE.test(k) && typeof v === 'string' && v.trim()) {
-          map[k] = v.trim();
+          const normKey = normalizeImportAliasKey(k, buildAliasKey);
+          map[normKey] = v.trim();
         }
       });
     }
@@ -59,10 +60,24 @@
     return map;
   }
 
-  function mergeAliasObject(target, source) {
+  /**
+   * 将导入键规范化为 buildAliasKey 格式（兼容带末尾 ID 的旧键）
+   * @param {string} key 如 "DELETE https://host/vsp-metadata/datasets/117"
+   * @param {function(string, string): string} buildAliasKey
+   */
+  function normalizeImportAliasKey(key, buildAliasKey) {
+    const m = HTTP_KEY_RE.exec(String(key).trim());
+    if (!m) return key;
+    const method = m[1];
+    const url = key.slice(m[0].length).trim();
+    return buildAliasKey(method, url);
+  }
+
+  function mergeAliasObject(target, source, buildAliasKey) {
     Object.entries(source).forEach(([k, v]) => {
       if (typeof v === 'string' && v.trim()) {
-        target[k] = v.trim();
+        const normKey = buildAliasKey ? normalizeImportAliasKey(k, buildAliasKey) : k;
+        target[normKey] = v.trim();
       }
     });
   }

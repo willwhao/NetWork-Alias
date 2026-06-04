@@ -7,10 +7,12 @@
 (function () {
   const {
     buildAliasKey,
+    lookupAlias,
+    applyAliasesToRecords,
     extractDisplayName,
     extractUrlPath,
     loadAliases,
-    saveAlias,
+    saveAliasForRequest,
     mergeAliases,
     loadSettings,
     saveSettings
@@ -35,7 +37,9 @@
     isRequestFailed,
     matchesResourceFilter,
     parseUrlQueryParams,
-    textMatchesSearch
+    textMatchesSearch,
+    extractBizResult,
+    isRecordFailed
   } = NeUtils;
 
   const { bindBodyActionBar, hideBodyActionBar } = NeBodyActions;
@@ -81,8 +85,12 @@
   let sortDirection = null;
   /** @type {'preview'|'raw'} 响应/请求内容子 Tab */
   let bodySubTab = 'preview';
-  /** 双击设别名后短暂忽略列表 click，避免第二次 click 触发 render 关掉输入框 */
+  /** 双击设别名后短暂忽略列表 click */
   let suppressListClickUntil = 0;
+  /** 拖动列顺序后短暂忽略排序 click */
+  let suppressSortClickUntil = 0;
+  /** 当前正在拖动的列 id */
+  let draggingColumnId = null;
   /** 全字匹配（顶部 URL 过滤与详情 JSON 搜索共用，持久化） */
   let wholeWordMatch = false;
 
@@ -407,6 +415,78 @@
   }
 
   /**
+   * 调整可见列顺序（表头拖拽）
+   * @param {string} fromColId
+   * @param {string} toColId
+   */
+  function reorderVisibleColumns(fromColId, toColId) {
+    const fromIdx = visibleColumns.indexOf(fromColId);
+    const toIdx = visibleColumns.indexOf(toColId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    const next = [...visibleColumns];
+    next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, fromColId);
+    visibleColumns = next;
+    saveSettings({ visibleColumns: [...visibleColumns] });
+    buildTableHead();
+    if (viewMode === 'table') renderTable();
+  }
+
+  /**
+   * 表头标签区拖拽：调整列顺序（与列宽 resizer、点击排序互不干扰）
+   * @param {HTMLTableCellElement} th
+   * @param {string} colId
+   */
+  function bindThColumnReorder(th, colId) {
+    const labelWrap = th.querySelector('.th-label-wrap');
+    if (!labelWrap) return;
+
+    labelWrap.setAttribute('draggable', 'true');
+    labelWrap.title = '拖动调整列顺序；点击切换排序（升序→降序→默认）';
+
+    labelWrap.addEventListener('dragstart', (e) => {
+      e.stopPropagation();
+      draggingColumnId = colId;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', colId);
+      th.classList.add('th-drag-source');
+    });
+
+    labelWrap.addEventListener('dragend', () => {
+      draggingColumnId = null;
+      if (tableHeadRow) {
+        tableHeadRow.querySelectorAll('th').forEach((cell) => {
+          cell.classList.remove('th-drag-source', 'th-drag-over');
+        });
+      }
+    });
+
+    th.addEventListener('dragover', (e) => {
+      if (!draggingColumnId || draggingColumnId === colId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      th.classList.add('th-drag-over');
+    });
+
+    th.addEventListener('dragleave', (e) => {
+      if (!th.contains(e.relatedTarget)) {
+        th.classList.remove('th-drag-over');
+      }
+    });
+
+    th.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      th.classList.remove('th-drag-over');
+      const fromId = e.dataTransfer.getData('text/plain') || draggingColumnId;
+      if (fromId && fromId !== colId) {
+        suppressSortClickUntil = Date.now() + 400;
+        reorderVisibleColumns(fromId, colId);
+      }
+    });
+  }
+
+  /**
    * 构建表头与 colgroup（列宽、拖拽手柄、右键菜单目标）
    */
   function buildTableHead() {
@@ -429,9 +509,9 @@
 
       const labelWrap = document.createElement('span');
       labelWrap.className = 'th-label-wrap';
-      labelWrap.title = '点击排序：升序 → 降序 → 默认（按请求时间）';
       labelWrap.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (Date.now() < suppressSortClickUntil) return;
         cycleSort(colId);
       });
 
@@ -452,6 +532,7 @@
       resizer.title = '拖动调整列宽';
       bindThResizer(resizer, colId);
       th.appendChild(resizer);
+      bindThColumnReorder(th, colId);
       tableHeadRow.appendChild(th);
     });
   }
@@ -725,6 +806,19 @@
         return `<span class="alias-cell ${r.alias ? '' : 'empty'}">${escapeHtml(r.alias || '双击编辑')}</span>`;
       case 'status':
         return String(r.status);
+      case 'bizCode':
+        if (!r.responseLoaded && r.bizCode == null) {
+          return '<span class="biz-cell biz-pending">…</span>';
+        }
+        if (r.bizCode == null && r.bizCode !== 0) {
+          return '<span class="biz-cell biz-empty">-</span>';
+        }
+        if (r.bizOk === false) {
+          const msg = (r.bizMsg || '').trim() || `code ${r.bizCode}`;
+          const title = `业务 code: ${r.bizCode}${r.bizMsg ? `\n${r.bizMsg}` : ''}`;
+          return `<span class="biz-cell biz-fail" title="${escapeHtml(title)}">${escapeHtml(msg)}</span>`;
+        }
+        return `<span class="biz-cell biz-ok" title="${escapeHtml(r.bizMsg || '')}">${escapeHtml(String(r.bizCode))}</span>`;
       case 'parser':
         return escapeHtml(r.parser);
       case 'startTime':
@@ -768,7 +862,8 @@
       const res = entry.response;
       const method = req.method || 'GET';
       const url = req.url;
-      const aliasKey = buildAliasKey(method, url);
+      const aliasLookup = lookupAlias(aliases, method, url);
+      const aliasKey = aliasLookup.aliasKey;
       const urlParts = parseUrlQueryParams(url);
       const name = extractDisplayName(url);
       const path = extractUrlPath(url);
@@ -781,7 +876,7 @@
       const record = {
         id: nextId++,
         aliasKey,
-        alias: aliases[aliasKey] || '',
+        alias: aliasLookup.alias,
         name,
         path,
         url,
@@ -805,8 +900,15 @@
         responseBody: null,
         responseRaw: '',
         requestRaw: '',
+        /** postData.mimeType，用于识别 Form Data */
+        postDataMimeType: '',
+        /** HAR postData.params 解析后的表单字段 */
+        formDataParams: [],
         responseEncoding: '',
         responseLoaded: false,
+        bizCode: null,
+        bizMsg: '',
+        bizOk: null,
         /** HAR 原始 initiator，用于动态拼接发起链 */
         initiatorRaw: entry._initiator ? JSON.parse(JSON.stringify(entry._initiator)) : null,
         initiator: null
@@ -814,13 +916,44 @@
 
       record.initiator = parseInitiator(entry, records, record);
 
-      // 请求体（POST 等）
-      if (req.postData && req.postData.text) {
-        record.requestRaw = req.postData.text;
-        record.requestBody = tryParseJson(req.postData.text) ?? req.postData.text;
+      // 请求体（POST 等）；Form Data 保留 HAR params 与 mimeType
+      if (req.postData) {
+        record.postDataMimeType = req.postData.mimeType || '';
+        if (Array.isArray(req.postData.params) && req.postData.params.length) {
+          record.formDataParams = req.postData.params.map((p) => ({
+            name: p.name || '',
+            value: p.value != null ? String(p.value) : '',
+            fileName: p.fileName || '',
+            contentType: p.contentType || ''
+          }));
+        } else {
+          record.formDataParams = [];
+        }
+        if (req.postData.text) {
+          record.requestRaw = req.postData.text;
+          // Form Data 不按整段 JSON 解析，避免 multipart 被误判
+          if (NeFormData && NeFormData.isFormDataRecord(record)) {
+            record.requestBody = null;
+          } else {
+            record.requestBody = tryParseJson(req.postData.text) ?? req.postData.text;
+          }
+        }
       }
 
       records.push(record);
+
+      /**
+       * 解析响应体中的业务 code/msg，并更新失败高亮（HTTP 200 但 code≠200 也标红）
+       * @param {object} rec
+       */
+      const applyBizFromResponse = (rec) => {
+        const biz = extractBizResult(rec.responseBody ?? rec.responseRaw);
+        rec.bizCode = biz.bizCode;
+        rec.bizMsg = biz.bizMsg;
+        rec.bizOk = biz.bizOk;
+        const hasBiz = rec.bizCode != null && rec.bizCode !== '';
+        rec.failed = isRecordFailed(rec.status, rec.bizOk, hasBiz);
+      };
 
       // 异步拉取响应体
       entry.getContent((content, encoding) => {
@@ -842,6 +975,8 @@
           record.responseBody = parsed !== null ? parsed : record.responseRaw;
         }
 
+        applyBizFromResponse(record);
+
         if (selectedId === record.id) renderDetail();
         renderListPartial(record);
       });
@@ -862,7 +997,7 @@
     const q = getFilterText();
     if (!q) return list;
     return list.filter((r) => {
-      const hay = [r.url, r.path, r.name, r.alias, r.method, String(r.status)].join(' ');
+      const hay = [r.url, r.path, r.name, r.alias, r.method, String(r.status), r.bizMsg, String(r.bizCode ?? '')].join(' ');
       return textMatchesSearch(hay, q, {
         caseSensitive: false,
         fuzzy: false,
@@ -909,6 +1044,9 @@
         td.className = `col-${colId}`;
         if (colId === 'name') {
           td.title = r.url;
+        }
+        if (colId === 'bizCode') {
+          td.title = r.bizOk === false ? `业务 code: ${r.bizCode}` : r.bizMsg || '';
         }
         td.innerHTML = getCellHtml(r, colId);
 
@@ -999,11 +1137,9 @@
 
     const finish = async () => {
       const val = input.value.trim();
-      aliases = await saveAlias(record.aliasKey, val);
-      // 同一 aliasKey 的历史记录一并更新显示
-      records.forEach((rec) => {
-        if (rec.aliasKey === record.aliasKey) rec.alias = val;
-      });
+      aliases = await saveAliasForRequest(record.method, record.url, val);
+      // 同一规范化 aliasKey 的所有记录（含不同 ID 的 DELETE/PUT）一并更新
+      applyAliasesToRecords(records, aliases);
       render();
     };
 
@@ -1135,7 +1271,7 @@
   function exportData() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      version: '1.6.1',
+      version: '1.6.7',
       aliases,
       records: records.map((r) => ({
         name: r.name,
@@ -1145,6 +1281,8 @@
         url: r.url,
         method: r.method,
         status: r.status,
+        bizCode: r.bizCode,
+        bizMsg: r.bizMsg,
         startTimeText: r.startTimeText,
         duration: r.duration,
         mime: r.mime,
@@ -1171,9 +1309,7 @@
         if (!count) throw new Error('no aliases found');
 
         aliases = await mergeAliases(imported);
-        records.forEach((r) => {
-          r.alias = aliases[r.aliasKey] || '';
-        });
+        applyAliasesToRecords(records, aliases);
         render();
         alert(`别名导入成功，共 ${count} 条`);
       } catch (err) {

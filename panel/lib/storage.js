@@ -1,25 +1,200 @@
 /**
  * 别名持久化：使用 chrome.storage.local
- * 键为「方法 + URL 路径（不含动态 query 时可配置）」的稳定标识
+ * 键为「HTTP 方法 + 规范化路径」（不含 IP/域名、不含 query）：
+ * - 末尾动态 ID（117、119）会剥离，REST 删改查共用别名
+ * - 跨环境（dev/test/prod 不同 IP）同一路径共用别名
  */
 (function (global) {
   const STORAGE_KEY = 'networkExplorerAliases';
   const SETTINGS_KEY = 'networkExplorerSettings';
+  const HTTP_METHOD_RE = /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(.+)$/i;
 
   /**
-   * 生成接口唯一键，用于别名映射
-   * 默认使用 METHOD + pathname，忽略 query，便于同一接口复用别名
+   * 判断路径段是否为常见的动态 ID（非语义路径，如 list、file）
+   * @param {string} segment
+   * @returns {boolean}
+   */
+  function isDynamicPathSegment(segment) {
+    if (!segment) return false;
+    let decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      decoded = segment;
+    }
+
+    // 纯数字 ID：117、119
+    if (/^\d+$/.test(decoded)) return true;
+    // UUID
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        decoded
+      )
+    ) {
+      return true;
+    }
+    // MongoDB ObjectId（24 位十六进制）
+    if (/^[0-9a-fA-F]{24}$/.test(decoded)) return true;
+    // 长整型 snowflake（≥15 位数字）
+    if (/^\d{15,}$/.test(decoded)) return true;
+    return false;
+  }
+
+  /**
+   * 规范化 pathname：去掉末尾一段动态 ID，便于 REST 删改查复用别名
+   * 例：/vsp-metadata/datasets/119 → /vsp-metadata/datasets
+   * @param {string} pathname
+   * @returns {string}
+   */
+  function normalizePathnameForAlias(pathname) {
+    const parts = (pathname || '/').split('/').filter(Boolean);
+    if (!parts.length) return '/';
+
+    const last = parts[parts.length - 1];
+    if (isDynamicPathSegment(last)) {
+      parts.pop();
+    }
+
+    return parts.length ? `/${parts.join('/')}` : '/';
+  }
+
+  /**
+   * 从 URL 或 aliasKey 片段解析 pathname 并规范化
+   * @param {string} pathOrUrl 如 `/api/user` 或 `http://host/api/user`
+   * @returns {string|null}
+   */
+  function extractNormalizedPathFromKeyPart(pathOrUrl) {
+    const s = String(pathOrUrl || '').trim();
+    if (!s) return null;
+
+    if (/^https?:\/\//i.test(s)) {
+      try {
+        return normalizePathnameForAlias(new URL(s).pathname);
+      } catch {
+        return null;
+      }
+    }
+
+    if (s.startsWith('/')) {
+      return normalizePathnameForAlias(s);
+    }
+
+    return null;
+  }
+
+  /**
+   * 解析 aliasKey → { method, pathname }（pathname 已规范化）
+   * @param {string} key
+   * @returns {{ method: string, pathname: string }|null}
+   */
+  function parseAliasKey(key) {
+    const m = HTTP_METHOD_RE.exec(String(key || '').trim());
+    if (!m) return null;
+
+    const method = m[1].toUpperCase();
+    const pathname = extractNormalizedPathFromKeyPart(m[2].trim());
+    if (!pathname) return null;
+
+    return { method, pathname };
+  }
+
+  /**
+   * 生成接口别名键：METHOD + 规范化路径（**不含 origin / IP**）
+   * 例：GET http://192.168.11.21:8080/system/user/getInfo → GET /system/user/getInfo
+   * 例：DELETE http://host/vsp-metadata/datasets/119 → DELETE /vsp-metadata/datasets
    * @param {string} method
    * @param {string} url
    * @returns {string}
    */
   function buildAliasKey(method, url) {
+    const m = (method || 'GET').toUpperCase();
+    try {
+      const u = new URL(url);
+      const normalizedPath = normalizePathnameForAlias(u.pathname);
+      return `${m} ${normalizedPath}`;
+    } catch {
+      return `${m} ${url}`;
+    }
+  }
+
+  /**
+   * 旧版别名键（含 origin + 完整 pathname）— 仅作文档/迁移参考
+   * @deprecated 查找时通过 parseAliasKey 按路径匹配，无需单独构造
+   */
+  function buildLegacyAliasKey(method, url) {
     try {
       const u = new URL(url);
       return `${(method || 'GET').toUpperCase()} ${u.origin}${u.pathname}`;
     } catch {
       return `${(method || 'GET').toUpperCase()} ${url}`;
     }
+  }
+
+  /**
+   * 当前请求对应的规范化路径
+   * @param {string} method
+   * @param {string} url
+   * @returns {{ method: string, pathname: string }|null}
+   */
+  function getAliasMatchIdentity(method, url) {
+    try {
+      const u = new URL(url);
+      return {
+        method: (method || 'GET').toUpperCase(),
+        pathname: normalizePathnameForAlias(u.pathname)
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 从别名表查找：优先新键；回退匹配任意旧键（含不同 IP 的 origin 键）
+   * @param {Record<string, string>} aliases
+   * @param {string} method
+   * @param {string} url
+   * @returns {{ aliasKey: string, alias: string }}
+   */
+  function lookupAlias(aliases, method, url) {
+    const aliasKey = buildAliasKey(method, url);
+    const map = aliases || {};
+    if (map[aliasKey]) {
+      return { aliasKey, alias: map[aliasKey] };
+    }
+
+    const identity = getAliasMatchIdentity(method, url);
+    if (!identity) {
+      return { aliasKey, alias: '' };
+    }
+
+    for (const [k, v] of Object.entries(map)) {
+      if (!v) continue;
+      const parsed = parseAliasKey(k);
+      if (
+        parsed &&
+        parsed.method === identity.method &&
+        parsed.pathname === identity.pathname
+      ) {
+        return { aliasKey, alias: v };
+      }
+    }
+
+    return { aliasKey, alias: '' };
+  }
+
+  /**
+   * 将别名映射应用到内存中的请求记录（导入别名或刷新后）
+   * @param {Array<object>} records
+   * @param {Record<string, string>} aliases
+   */
+  function applyAliasesToRecords(records, aliases) {
+    if (!Array.isArray(records)) return;
+    records.forEach((rec) => {
+      if (!rec || !rec.url) return;
+      const { aliasKey, alias } = lookupAlias(aliases, rec.method, rec.url);
+      rec.aliasKey = aliasKey;
+      rec.alias = alias;
+    });
   }
 
   /**
@@ -75,6 +250,45 @@
   }
 
   /**
+   * 保存别名（按 METHOD + 路径）；清理同接口的旧键（含不同 IP 的 origin 键）
+   * @param {string} method
+   * @param {string} url
+   * @param {string} alias
+   */
+  function saveAliasForRequest(method, url, alias) {
+    const key = buildAliasKey(method, url);
+    const identity = getAliasMatchIdentity(method, url);
+
+    return loadAliases().then((map) => {
+      const trimmed = (alias || '').trim();
+
+      if (identity) {
+        Object.keys(map).forEach((k) => {
+          const parsed = parseAliasKey(k);
+          if (
+            parsed &&
+            parsed.method === identity.method &&
+            parsed.pathname === identity.pathname
+          ) {
+            delete map[k];
+          }
+        });
+      }
+
+      if (trimmed) {
+        map[key] = trimmed;
+      } else {
+        delete map[key];
+      }
+
+      return new Promise((resolve) => {
+        chrome.storage.local.set({ [STORAGE_KEY]: map }, () => resolve(map));
+      });
+    });
+  }
+
+  /**
+   * 按 aliasKey 保存（兼容旧调用；新逻辑请用 saveAliasForRequest）
    * @param {string} key
    * @param {string} alias
    */
@@ -156,10 +370,17 @@
 
   global.NeStorage = {
     buildAliasKey,
+    buildLegacyAliasKey,
+    parseAliasKey,
+    lookupAlias,
+    applyAliasesToRecords,
+    normalizePathnameForAlias,
+    isDynamicPathSegment,
     extractDisplayName,
     extractUrlPath,
     loadAliases,
     saveAlias,
+    saveAliasForRequest,
     mergeAliases,
     loadSettings,
     saveSettings

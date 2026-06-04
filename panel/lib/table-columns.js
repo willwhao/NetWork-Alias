@@ -8,6 +8,7 @@
     { id: 'path', label: 'Path', defaultWidth: 240, minWidth: 120, sortType: 'string' },
     { id: 'alias', label: '别名', defaultWidth: 120, minWidth: 64, sortType: 'string' },
     { id: 'status', label: '状态码', defaultWidth: 72, minWidth: 52, sortType: 'number' },
+    { id: 'bizCode', label: '业务码', defaultWidth: 160, minWidth: 80, sortType: 'string' },
     { id: 'parser', label: '解析器', defaultWidth: 72, minWidth: 52, sortType: 'string' },
     { id: 'startTime', label: '请求发起时间', defaultWidth: 168, minWidth: 100, sortType: 'time' },
     { id: 'duration', label: '耗时', defaultWidth: 80, minWidth: 56, sortType: 'number' },
@@ -65,6 +66,11 @@
         return (record.alias || '').toLowerCase();
       case 'status':
         return Number(record.status) || 0;
+      case 'bizCode':
+        if (record.bizOk === false) {
+          return (record.bizMsg || String(record.bizCode ?? '')).toLowerCase();
+        }
+        return record.bizCode != null ? String(record.bizCode) : '';
       case 'parser':
         return (record.parser || '').toLowerCase();
       case 'startTime':

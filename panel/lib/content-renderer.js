@@ -3,12 +3,13 @@
  */
 (function (global) {
   const { tryParseJson } = global.NeUtils;
+  const { isFormDataRecord, renderFormDataSection } = global.NeFormData || {};
 
   /**
    * 判断内容视图模式
    * @param {object} record
    * @param {'response'|'request'} tab
-   * @returns {'loading'|'empty'|'json'|'image'|'icon'|'css'|'html'|'script'|'text'}
+   * @returns {'loading'|'empty'|'json'|'form-data'|'image'|'icon'|'css'|'html'|'script'|'text'|'query'|'request-mixed'|'request-form-mixed'}
    */
   function getContentViewMode(record, tab) {
     const isResponse = tab === 'response';
@@ -39,9 +40,16 @@
     if (typeof raw === 'string' && raw.trim() && tryParseJson(raw) !== null) return 'json';
 
     if (!isResponse) {
+      const isForm = isFormDataRecord && isFormDataRecord(record);
       const qp = record.queryParams || {};
       const hasQuery = Object.keys(qp).length > 0;
       const hasBody = raw && raw !== '(无请求体)' && raw !== '(加载中…)';
+
+      if (isForm) {
+        if (hasQuery) return 'request-form-mixed';
+        return 'form-data';
+      }
+
       if (hasQuery && !hasBody) return 'query';
       if (hasQuery && hasBody) return 'request-mixed';
     }
@@ -141,7 +149,21 @@
       return { mode, jsonViewer: q.jsonViewer };
     }
 
-    // Query 参数 + 请求体
+    // Form Data（multipart / x-www-form-urlencoded）
+    if (mode === 'form-data') {
+      renderFormDataSection(container, record);
+      return { mode };
+    }
+
+    // Query + Form Data
+    if (mode === 'request-form-mixed') {
+      const q = renderQueryParamsSection(container, record);
+      container.appendChild(q.section);
+      renderFormDataSection(container, record);
+      return { mode, jsonViewer: q.jsonViewer };
+    }
+
+    // Query 参数 + 其他请求体
     if (mode === 'request-mixed') {
       const q = renderQueryParamsSection(container, record);
       container.appendChild(q.section);

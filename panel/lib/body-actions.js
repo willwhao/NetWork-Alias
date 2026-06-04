@@ -19,13 +19,17 @@
       if (Object.keys(qp).length) {
         parts.push('Query String Parameters:\n' + JSON.stringify(qp, null, 2));
       }
-      const raw = record.requestRaw;
-      if (raw && raw !== '(无请求体)') {
-        const parsed = tryParseJson(raw);
-        parts.push(
-          'Request Payload:\n' +
-            (parsed !== null ? JSON.stringify(parsed, null, 2) : raw)
-        );
+      if (global.NeFormData && global.NeFormData.isFormDataRecord(record)) {
+        parts.push('Form Data:\n' + global.NeFormData.getFormDataCopyText(record, 'parsed'));
+      } else {
+        const raw = record.requestRaw;
+        if (raw && raw !== '(无请求体)') {
+          const parsed = tryParseJson(raw);
+          parts.push(
+            'Request Payload:\n' +
+              (parsed !== null ? JSON.stringify(parsed, null, 2) : raw)
+          );
+        }
       }
       if (parts.length) return parts.join('\n\n');
     }

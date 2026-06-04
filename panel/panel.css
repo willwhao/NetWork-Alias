@@ -207,6 +207,24 @@ body {
   max-width: calc(100% - 8px);
 }
 
+/* 表头拖拽调整列顺序 */
+.th-label-wrap[draggable='true'] {
+  cursor: grab;
+}
+
+.th-label-wrap[draggable='true']:active {
+  cursor: grabbing;
+}
+
+.data-table th.th-drag-source {
+  opacity: 0.65;
+  background: #e3f2fd;
+}
+
+.data-table th.th-drag-over {
+  box-shadow: inset 3px 0 0 #2196f3;
+}
+
 .th-label-wrap:hover .th-label {
   color: #1565c0;
 }
@@ -487,6 +505,41 @@ body {
   word-break: break-all;
 }
 
+/* 业务码列：成功显示 code，失败显示后端 msg */
+.biz-cell {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.biz-cell.biz-ok {
+  color: #2e7d32;
+  font-weight: 500;
+}
+
+.biz-cell.biz-fail {
+  color: #c62828;
+  font-weight: 500;
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.3;
+}
+
+.biz-cell.biz-pending {
+  color: #999;
+}
+
+.biz-cell.biz-empty {
+  color: #bbb;
+}
+
+.data-table tbody tr.row-failed td.col-bizCode .biz-fail {
+  color: #b71c1c;
+}
+
 /* 别名描述 或 双击提示，只显示其一 */
 .request-list .item-alias-slot {
   font-size: 11px;
@@ -746,6 +799,116 @@ body {
 
 .content-section-body {
   padding-left: 4px;
+}
+
+/* Form Data（对齐 Chrome Network Payload） */
+.form-data-section {
+  margin-bottom: 16px;
+}
+
+.form-data-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid #eee;
+}
+
+.form-data-collapse {
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 10px;
+  color: #666;
+  line-height: 1;
+}
+
+.form-data-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: #333;
+}
+
+.form-data-view-bar {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.form-data-view-btn {
+  border: 1px solid #1a73e8;
+  color: #1a73e8;
+  background: #fff;
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.form-data-view-btn:hover {
+  background: #e8f0fe;
+}
+
+.form-data-view-btn.active {
+  background: #e8f0fe;
+  font-weight: 600;
+}
+
+.form-data-body {
+  padding-top: 4px;
+}
+
+.form-data-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(120px, 1fr);
+  column-gap: 16px;
+  row-gap: 2px;
+  font-size: 12px;
+  padding: 4px 0 8px 12px;
+}
+
+.form-data-kv-row:hover .form-data-kv-key,
+.form-data-kv-row:hover .form-data-kv-value {
+  background: #f5f5f5;
+}
+
+.form-data-kv-key {
+  color: #5f6368;
+  padding: 2px 8px 2px 0;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.form-data-kv-value {
+  color: #202124;
+  word-break: break-all;
+  white-space: pre-wrap;
+  padding: 2px 0;
+  font-family: inherit;
+}
+
+.form-data-kv-value.is-binary {
+  color: #80868b;
+}
+
+.form-data-source {
+  margin: 0;
+  padding: 4px 0 8px 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 11px;
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  color: #202124;
+  background: transparent;
+}
+
+.form-data-empty {
+  padding: 8px 12px;
+  color: #888;
+  font-size: 12px;
 }
 
 .content-raw {

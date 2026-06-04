@@ -1,144 +1,213 @@
 # Network Alias（网络请求别名工具）
 
-Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** 面板，自动捕获 XHR/Fetch 请求；左侧为请求列表，右侧查看响应/请求详情，并可为每个接口设置**持久化别名**。
+Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** 面板，自动捕获 XHR/Fetch 请求；左侧为请求列表，右侧查看响应/请求详情，并可为接口设置**持久化别名**。
+
+---
+
+## 快速开始
+
+1. 打开 `chrome://extensions/` 或 `edge://extensions/`，开启 **开发者模式**
+2. **加载已解压的扩展程序**，选择本项目根目录（含 `manifest.json`）
+3. 任意网页按 `F12` → 顶部标签 **Network Alias**（未显示时点 `>>`）
+4. 点击列表中的请求查看详情；**双击**别名区域编辑接口说明
+
+> 修改代码后：扩展管理页 **重新加载** → 再刷新 DevTools 中的 Network Alias 面板。
+
+---
 
 ## 功能概览
 
 | 功能 | 说明 |
 |------|------|
-| 网络捕获 | 使用 `chrome.devtools.network.onRequestFinished` 自动记录请求 |
-| 请求列表 | 接口名 + **Path** + 别名（或「双击设置别名」）；失败请求红色高亮 |
-| Path 列 | 表格显示完整路径（如 `/system/user/getInfo`），可排序、可过滤；表头右键可隐藏 |
-| 详情面板 | 右侧 Tab：**概要**（General）、响应/请求内容与头、调用链 |
-| 概要 General | 请求 URL、方法、状态码、远程地址、Referrer Policy（对齐 Chrome） |
-| 调用链 | Request call stack + Request initiator chain（对齐 Network Initiator） |
-| 多类型预览 | 响应支持图片/图标/CSS/HTML/JSON 等格式化展示 |
-| Preview / Response | 响应/请求可切换格式化预览与原始数据；支持复制内容与 URL |
-| GET Query | 无请求体时展示 URL Query String Parameters（JSON 树） |
-| JSON 右键复制 | 复制 Key、Value、Key+Value；stringify 字段可复制/弹窗格式化值 |
-| JSON 树 | 可折叠树形展示，支持节点搜索与按行高亮 |
-| 内嵌 JSON | 自动识别字符串中的 JSON，可弹窗查看 |
-| **接口别名** | 双击编辑，按 `方法 + 路径` 保存到 `chrome.storage.local` |
-| 名称与别名分离 | 列表主行优先显示别名；无别名时显示 URL 末段名称 |
-| 过滤 | 按 URL、名称、别名、方法、状态码过滤；支持**全字匹配**；一键清空 |
-| 资源类型筛选 | All、Fetch/XHR、Doc、CSS、JS、Font、Img 等（对齐 Network 面板） |
-| 保留记录 | 勾选后页面刷新仍保留列表 |
-| 导出/导入 | 导出记录与别名；支持修改 records 后重新导入 |
+| 网络捕获 | 自动记录 XHR/Fetch（`chrome.devtools.network.onRequestFinished`） |
+| 请求列表 | 接口名 + Path + 别名；失败请求红色高亮；业务码列解析 `code`/`msg` |
+| 详情面板 | 概要 General、响应/请求内容与头、调用链 |
+| Form Data | multipart / urlencoded 键值对展示，支持 View source / View parsed |
+| JSON 树 | 折叠树、节点搜索、按行高亮、右键复制 Key/Value |
+| **接口别名** | 按「方法 + 路径」持久化；末尾动态 ID 自动剥离，同资源操作共用别名 |
+| 过滤与搜索 | URL/别名/方法等过滤；JSON 节点搜索；全字匹配 |
+| 表格列 | 右键显隐列、拖动表头调序、拖边缘调宽、点击排序 |
+| 导出/导入 | 导出记录与别名 JSON；支持批量修改后重新导入 |
 
-## 安装（加载已解压的扩展程序）
+更多细节见下文各节。
 
-1. 打开 Chrome 或 Edge，地址栏输入 `chrome://extensions/` 或 `edge://extensions/`
-2. 开启右上角 **开发者模式**
-3. 点击 **加载已解压的扩展程序**
-4. 选择本项目根目录 `netWork_alias`（包含 `manifest.json` 的文件夹）
-5. 打开任意网页，按 `F12` 打开开发者工具
-6. 在顶部标签栏找到 **Network Alias**（若未显示，点击 `>>` 查看更多面板）
+---
 
-> 修改代码后请在扩展管理页点击 **重新加载**，再在 DevTools 中刷新 Network Alias 面板。
+## 接口别名
 
-### 基本操作
+### 存储位置
 
-- **查看详情**：点击左侧列表中的请求
-- **切换内容**：在右侧详情区顶部选择 Tab（响应/请求/头/调用链等）
-- **编辑别名**：双击列表项（或「双击设置别名」提示行）进入编辑；有别名时第二行显示别名文案
+别名保存在 **Chrome/Edge 扩展本地存储**（`chrome.storage.local`），**不是**网页的 localStorage，也**不是**普通浏览缓存。
 
-## 别名使用说明
+| 存储键 | 内容 |
+|--------|------|
+| `networkExplorerAliases` | 接口别名映射（键 → 说明文字） |
+| `networkExplorerSettings` | 面板设置（列宽、排序、全字匹配、侧栏宽度等） |
 
-- **存储键**：`GET https://example.com/api/user/info`（方法 + 源 + 路径，不含 query）
-- **显示规则**：上行始终为 URL 路径末段（接口名）；下行有别名则显示别名，无别名则显示「双击设置别名」
-- 同一接口再次请求时会自动显示已保存的别名
-- 清空别名：编辑时删除文字后回车/失焦即可
+实现见 [`panel/lib/storage.js`](panel/lib/storage.js)；扩展在 `manifest.json` 中声明 `"permissions": ["storage"]`。
 
-## 导入别名
+### 清缓存后还在吗
 
-支持以下 JSON 格式（可并存，**records 中的 alias 优先**）：
+**一般情况下会保留。** 日常「清除浏览数据 / 清缓存」（图片缓存、Cookie、网站数据等）通常**不会**删除扩展的 `chrome.storage.local`。
 
-1. 本插件完整导出文件（修改 `records[].alias` 或 `aliases` 后导入）
+以下情况**会丢失**别名：
+
+- 卸载扩展
+- 在扩展详情页 **清除扩展数据 / 存储**
+- 清除浏览数据时勾选了扩展相关项（如「托管应用数据」等，各浏览器文案略有差异）
+- 换机器 / 重装且未做备份
+
+**建议**：重要别名用面板 **⬇ 导出** 成 JSON 备份，需要时用 **⬆ 导入** 恢复。
+
+### 别名键规则
+
+别名键 = **`HTTP方法 + 空格 + 路径`**，**不含 IP/域名、不含 query**。
+
+| 规则 | 说明 |
+|------|------|
+| 忽略 host | `192.168.11.120` 与 `192.168.11.21` 同路径共用别名，换环境不丢 |
+| 剥离末尾 ID | 路径末段为纯数字、UUID 等动态 ID 时去掉，REST 删改查共用 |
+| 保留语义段 | `list`、`file`、`getInfo` 等有意义的路径段保留 |
+
+示例：
+
+| 实际请求 URL | 别名键 |
+|--------------|--------|
+| `GET http://192.168.11.120:8080/system/user/getInfo` | `GET /system/user/getInfo` |
+| `GET http://192.168.11.21:8080/system/user/getInfo` | 同上（换 IP 仍匹配） |
+| `DELETE http://host/vsp-metadata/datasets/117` | `DELETE /vsp-metadata/datasets` |
+| `DELETE http://host/vsp-metadata/datasets/119` | 同上 |
+| `GET http://host/vsp-metadata/datasets/list` | `GET /vsp-metadata/datasets/list` |
+
+**兼容旧数据**：若你曾在旧版用「方法 + 完整 URL（含 IP）」存过别名，仍会自动匹配；再次保存时会迁移为新键格式。
+
+### 列表显示
+
+- **第一行**：URL 路径末段（如 `119`、`list`），便于区分具体请求
+- **第二行**：已保存的别名；无别名时显示「双击设置别名」
+- 清空别名：编辑时删光文字后回车或失焦即可
+
+### 导入格式
+
+支持以下 JSON（可并存，**records 中的 alias 优先**）：
+
+1. 本插件完整导出文件（可只改 `records[].alias` 或 `aliases`）
 2. `{ "aliases": { "GET https://host/path": "说明" } }`
-3. `{ "GET https://host/path": "说明" }` 纯映射对象
+3. `{ "GET https://host/path": "说明" }` 纯映射
 
-## 列表宽度
+示例：[`aliases.example.json`](aliases.example.json)
 
-- 拖动左侧列表与详情区之间的竖条可调整宽度
-- 宽度会保存到本地，下次打开 DevTools 自动恢复
+---
+
+## 数据持久化说明
+
+| 数据 | 是否持久化 | 说明 |
+|------|------------|------|
+| **接口别名** | ✅ 是 | `chrome.storage.local`，关 DevTools / 重启浏览器仍在 |
+| **面板设置** | ✅ 是 | 列宽、排序、侧栏宽度、全字匹配等 |
+| **捕获的请求列表** | ❌ 默认否 | 仅在内存中；勾选「保留记录」可在**同一会话**内页面刷新后保留 |
+| **请求详情内容** | ❌ 否 | 需重新捕获；可通过 ⬇ 导出记录做快照 |
+
+---
 
 ## 搜索与过滤
 
 ### 顶部 URL 过滤
 
-- 匹配字段：URL、名称、别名、方法、状态码
-- 工具栏 **「全字」**：与详情区全字匹配联动，勾选后仅匹配完整单词（如 `user` 不匹配 `username`）
-- 输入框右侧 **×** 一键清空
+匹配 URL、名称、别名、方法、状态码；工具栏 **「全字」** 与详情区联动；输入框 **×** 一键清空。
 
 ### 详情 JSON 节点搜索
-
-在响应/请求 JSON、请求头、Query 等树形视图中可用：
 
 | 选项 | 说明 |
 |------|------|
 | Aa | 区分大小写 |
-| 模糊查找 | 子序列模糊匹配（开启时全字匹配不生效） |
-| 全字匹配 | 按完整单词边界匹配；键名搜索时跳过内嵌 JSON 字符串的值 |
-| 循环 | 上/下切换结果时首尾循环 |
+| 模糊查找 | 子序列匹配（开启时全字匹配不生效） |
+| 全字匹配 | 完整单词边界；键名搜索时跳过内嵌 JSON 字符串的值 |
+| 循环 | ↑/↓ 首尾循环 |
 
-**按行高亮**：仅当**键名**包含关键词时，该行铺浅黄底并横跨详情区整行（如搜 `id` 时高亮 `userId`、`tenantId` 等）；↑/↓ 在命中行之间跳转。
+**按行高亮**：键名命中时整行浅黄底；↑/↓ 在命中行间跳转。
+
+---
 
 ## 调用链（Initiator）
 
-选中请求后打开 **「调用链」** Tab（此 Tab 下不显示 Preview/Request 子栏）：
+**调用链** Tab 下不显示 Preview/Response 子栏：
 
-1. **Request call stack**：触发请求的 JS 函数栈，可点击文件名尝试在 Sources 定位；右键复制 `url:行:列`
-2. **Request initiator chain**：从页面脚本到当前请求的 URL 层级链；链上已捕获的请求可点击切换选中
+1. **Request call stack**：JS 调用栈，可点击文件名定位 Sources；右键复制 `url:行:列`
+2. **Request initiator chain**：从页面脚本到当前请求的 URL 链；已捕获请求可点击切换
 
-数据来自 Chrome HAR `_initiator`；发起链依赖当前会话已捕获的请求向上追溯。
+数据来自 HAR `_initiator`；发起链依赖当前会话已捕获请求向上追溯。
+
+---
+
+## 目录别名（Folder Alias）
+
+编辑器文件树中文别名，与扩展功能独立：
+
+- [`folder-alias.json`](folder-alias.json) — 可提交仓库
+- [`private-folder-alias.json`](private-folder-alias.json) — 本机私有（已 `.gitignore`）
+
+---
 
 ## 技术说明
 
-- Manifest V3，仅依赖 `storage` 权限
-- 纯原生 HTML/CSS/JS，无需构建，可直接打包上传商店（需自行准备商店截图与说明）
+- Manifest V3，仅 `storage` 权限
+- 纯 HTML/CSS/JS，无构建步骤
 
-## 目录结构
+### 目录结构
 
 ```
 netWork_alias/
 ├── manifest.json
 ├── devtools.html / devtools.js
 ├── icons/
-└── panel/
-    ├── panel.html / panel.css / panel.js
-    └── lib/
-        ├── storage.js           # 别名与设置持久化
-        ├── table-columns.js     # 列配置（历史兼容）
-        ├── utils.js             # 工具、资源分类、搜索匹配
-        ├── initiator.js         # 调用链解析与展示
-        ├── general-info.js      # 概要 General
-        ├── content-renderer.js  # 多类型内容预览
-        ├── body-actions.js      # Preview/Response 复制操作
-        ├── import-aliases.js    # 别名导入解析
-        ├── json-context-menu.js # JSON 右键菜单
-        └── json-tree.js         # JSON 树、搜索按行高亮
+├── panel/
+│   ├── panel.html / panel.css / panel.js
+│   └── lib/
+│       ├── storage.js           # 别名与设置持久化
+│       ├── table-columns.js     # 表格列配置
+│       ├── utils.js             # 工具、搜索、资源分类
+│       ├── initiator.js         # 调用链
+│       ├── general-info.js      # 概要 General
+│       ├── form-data.js         # Form Data 展示
+│       ├── content-renderer.js  # 多类型内容预览
+│       ├── body-actions.js      # 复制操作
+│       ├── import-aliases.js    # 别名导入
+│       ├── json-context-menu.js # JSON 右键菜单
+│       └── json-tree.js         # JSON 树与搜索高亮
+├── folder-alias.json
+├── private-folder-alias.json
+└── aliases.example.json
 ```
+
+---
 
 ## 版本
 
 | 项目 | 值 |
 |------|-----|
-| 当前版本 | **1.6.2** |
-| 插件显示名（manifest） | Network Alias |
-| DevTools 面板标题 | Network Alias |
-| 面板内显示版本 | 1.6.2（`panel.html` 工具栏） |
+| 当前版本 | **1.6.7** |
+| 面板内显示 | 1.6.7（工具栏） |
 
-### 更新记录（1.5.x）
+<details>
+<summary>更新记录（1.5.x – 1.6.x）</summary>
 
 | 版本 | 变更摘要 |
 |------|----------|
-| **1.6.2** | 修复 Path 列无法通过表头菜单隐藏的问题 |
-| **1.6.1** | 详情 Tab「概要」：General 五项（URL/方法/状态/远程地址/Referrer Policy） |
-| **1.6.0** | 新增 Path 列；修复分栏双击设别名被第二次 click 打断 |
-| **1.5.9** | 侧栏列表：接口名置顶加大；别名与提示二选一；修复分栏双击设别名 |
-| **1.5.8** | 修复搜索黄底误铺满 Object/Array 区域，仅叶子行高亮 |
-| **1.5.7** | JSON 搜索按行高亮：仅键名命中、黄底横跨整行 |
-| **1.5.3** | URL 过滤与 JSON 搜索支持全字匹配（持久化） |
-| **1.5.2** | 调用链：Request call stack + initiator chain |
-| **1.5.1** | GET Query 展示；Preview/Response 复制 |
-| **1.5.0** | Preview/Response 子 Tab；JSON 右键复制；导入别名修复 |
+| **1.6.7** | 别名键去掉 IP/域名，仅「方法 + 路径」；跨 dev/test/prod 环境共用；兼容旧含 origin 的键 |
+| **1.6.6** | 别名键去掉末尾动态 ID，DELETE/PUT 等同资源共用别名 |
+| **1.6.5** | Form Data：键值对 + View source / View parsed |
+| **1.6.4** | 表头拖动调整列顺序（持久化） |
+| **1.6.3** | 业务码列：解析 code，失败显示 msg |
+| **1.6.2** | 修复 Path 列无法通过表头菜单隐藏 |
+| **1.6.1** | 详情 Tab「概要」General 五项 |
+| **1.6.0** | Path 列；修复分栏双击设别名 |
+| **1.5.9** | 侧栏列表 UI 优化；修复双击设别名 |
+| **1.5.8** | 修复 JSON 搜索黄底误铺 Object/Array |
+| **1.5.7** | JSON 按行高亮（仅键名命中） |
+| **1.5.3** | URL 过滤与 JSON 搜索全字匹配 |
+| **1.5.2** | 调用链 call stack + initiator chain |
+| **1.5.1** | GET Query；Preview/Response 复制 |
+| **1.5.0** | Preview/Response 子 Tab；JSON 右键复制 |
+
+</details>

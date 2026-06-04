@@ -1,1 +1,110 @@
-{}
+{
+  "README.md": {
+    "description": "📖 项目说明",
+    "tooltip": "安装、功能概览、版本与更新记录"
+  },
+  "manifest.json": {
+    "description": "📦 扩展清单",
+    "tooltip": "Manifest V3：名称、版本、权限、DevTools 入口"
+  },
+  "devtools.html": {
+    "description": "🔌 DevTools 入口页",
+    "tooltip": "注册 Network Alias 面板的 HTML 壳"
+  },
+  "devtools.js": {
+    "description": "🔌 DevTools 入口脚本",
+    "tooltip": "chrome.devtools.panels.create 创建面板"
+  },
+  "icons": {
+    "description": "🖼️ 扩展图标",
+    "tooltip": "16 / 48 / 128 尺寸图标资源"
+  },
+  "icons/icon16.png": {
+    "description": "图标 16px",
+    "tooltip": "工具栏与小尺寸展示"
+  },
+  "icons/icon48.png": {
+    "description": "图标 48px",
+    "tooltip": "扩展管理页中等尺寸"
+  },
+  "icons/icon128.png": {
+    "description": "图标 128px",
+    "tooltip": "商店与安装页大尺寸"
+  },
+  "panel": {
+    "description": "🖥️ DevTools 主面板",
+    "tooltip": "表格/分栏 UI、网络捕获与详情展示"
+  },
+  "panel/panel.html": {
+    "description": "面板页面结构",
+    "tooltip": "工具栏、列表、详情 Tab、脚本引用"
+  },
+  "panel/panel.css": {
+    "description": "面板样式",
+    "tooltip": "表格、分栏、JSON 树、概要 General、搜索高亮"
+  },
+  "panel/panel.js": {
+    "description": "面板主逻辑",
+    "tooltip": "网络监听、别名编辑、视图渲染与导出导入"
+  },
+  "panel/lib": {
+    "description": "📚 面板模块库",
+    "tooltip": "按功能拆分的可复用脚本"
+  },
+  "panel/lib/storage.js": {
+    "description": "💾 存储与 URL 解析",
+    "tooltip": "别名 chrome.storage、aliasKey（方法+路径，无 IP）、Path 提取"
+  },
+  "panel/lib/table-columns.js": {
+    "description": "📊 表格列定义",
+    "tooltip": "列宽、显隐、排序；含 Path / 名称 / 别名等"
+  },
+  "panel/lib/utils.js": {
+    "description": "🛠️ 通用工具",
+    "tooltip": "格式化、资源分类、搜索匹配、Query 解析"
+  },
+  "panel/lib/initiator.js": {
+    "description": "🔗 调用链",
+    "tooltip": "Request call stack 与 initiator chain 展示"
+  },
+  "panel/lib/general-info.js": {
+    "description": "📋 概要 General",
+    "tooltip": "对齐 Chrome：URL、方法、状态、远程地址、Referrer Policy"
+  },
+  "panel/lib/form-data.js": {
+    "description": "📋 Form Data 展示",
+    "tooltip": "multipart / urlencoded 键值对解析与 View source 切换"
+  },
+  "panel/lib/content-renderer.js": {
+    "description": "🎨 内容渲染",
+    "tooltip": "按 MIME 渲染 JSON/图片/CSS/HTML 等"
+  },
+  "panel/lib/body-actions.js": {
+    "description": "📋 内容操作栏",
+    "tooltip": "Preview/Response 复制内容与 URL"
+  },
+  "panel/lib/import-aliases.js": {
+    "description": "⬆️ 别名导入解析",
+    "tooltip": "支持导出 JSON、aliases 对象、纯映射三种格式"
+  },
+  "panel/lib/json-context-menu.js": {
+    "description": "🖱️ JSON 右键菜单",
+    "tooltip": "复制 Key、Value、Key+Value"
+  },
+  "panel/lib/json-tree.js": {
+    "description": "🌲 JSON 树查看器",
+    "tooltip": "折叠树、节点搜索、按行高亮、内嵌 JSON 弹窗"
+  },
+  "folder-alias.json": {
+    "description": "🏷️ 目录别名（公共）",
+    "tooltip": "VS Code Folder Alias 插件共享配置，可提交仓库"
+  },
+  "private-folder-alias.json": {
+    "description": "🏷️ 目录别名（私有）",
+    "tooltip": "仅本机使用的路径别名，建议不提交 Git"
+  },
+  "aliases.example.json": {
+    "description": "📝 接口别名示例",
+    "tooltip": "导入别名 JSON 的示例格式，供参考与复制"
+  }
+}

@@ -290,6 +290,67 @@
   }
 
   /**
+   * 业务 code 是否视为成功（常见 200 / 0）
+   * @param {*} code
+   * @returns {boolean|null} null 表示无法判断
+   */
+  function isBizSuccessCode(code) {
+    if (code == null || code === '') return null;
+    const n = Number(code);
+    if (!Number.isNaN(n)) return n === 200 || n === 0;
+    const s = String(code).trim().toLowerCase();
+    if (s === '200' || s === '0' || s === 'ok' || s === 'success') return true;
+    return false;
+  }
+
+  /**
+   * 从响应体解析后端业务 code / msg（常见 { code, msg, data }）
+   * @param {*} body - 已解析对象或 JSON 字符串
+   * @returns {{ bizCode: *, bizMsg: string, bizOk: boolean|null }}
+   */
+  function extractBizResult(body) {
+    if (body == null) {
+      return { bizCode: null, bizMsg: '', bizOk: null };
+    }
+    let obj = body;
+    if (typeof body === 'string') {
+      const parsed = tryParseJson(body);
+      if (parsed === null || typeof parsed !== 'object') {
+        return { bizCode: null, bizMsg: '', bizOk: null };
+      }
+      obj = parsed;
+    }
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+      return { bizCode: null, bizMsg: '', bizOk: null };
+    }
+    const bizCode =
+      obj.code != null
+        ? obj.code
+        : obj.errCode != null
+          ? obj.errCode
+          : typeof obj.status === 'number'
+            ? obj.status
+            : null;
+    const bizMsg = String(
+      obj.msg ?? obj.message ?? obj.errorMsg ?? obj.errMsg ?? ''
+    );
+    const bizOk = isBizSuccessCode(bizCode);
+    return { bizCode, bizMsg, bizOk };
+  }
+
+  /**
+   * 请求是否应标红：HTTP 失败或业务 code 非成功
+   * @param {number} httpStatus
+   * @param {boolean|null} bizOk
+   * @param {boolean} hasBizCode
+   */
+  function isRecordFailed(httpStatus, bizOk, hasBizCode) {
+    if (isRequestFailed(httpStatus)) return true;
+    if (hasBizCode && bizOk === false) return true;
+    return false;
+  }
+
+  /**
    * 资源类型筛选项（对齐 Chrome Network 面板）
    */
   const RESOURCE_FILTER_TABS = [
@@ -398,6 +459,9 @@
     RESOURCE_FILTER_TABS,
     classifyResourceType,
     isRequestFailed,
+    isRecordFailed,
+    isBizSuccessCode,
+    extractBizResult,
     matchesResourceFilter,
     parseUrlQueryParams,
     copyToClipboard
