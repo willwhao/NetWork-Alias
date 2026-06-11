@@ -65,11 +65,23 @@
   },
   "panel/lib/initiator.js": {
     "description": "🔗 调用链",
-    "tooltip": "Request call stack 与 initiator chain 展示"
+    "tooltip": "parent 异步链、过滤库代码、openResource 跳转 Sources"
+  },
+  "panel/lib/replay-draft.js": {
+    "description": "🔁 重发草稿",
+    "tooltip": "Method/Query/Headers/Body 草稿、非法 Header 过滤"
+  },
+  "panel/lib/replay-ui.js": {
+    "description": "🔁 重发 UI",
+    "tooltip": "只读键值表、编辑切换、重新发送按钮"
+  },
+  "panel/lib/request-replay.js": {
+    "description": "🔁 页面内重发",
+    "tooltip": "inspectedWindow XHR 执行，withCredentials=false"
   },
   "panel/lib/general-info.js": {
     "description": "📋 概要 General",
-    "tooltip": "对齐 Chrome：URL、方法、状态、远程地址、Referrer Policy"
+    "tooltip": "General 五项；可编辑 Method + 重发提示"
   },
   "panel/lib/form-data.js": {
     "description": "📋 Form Data 展示",
@@ -81,7 +93,7 @@
   },
   "panel/lib/body-actions.js": {
     "description": "📋 内容操作栏",
-    "tooltip": "Preview/Response 复制内容与 URL"
+    "tooltip": "Preview/Response 复制、重新发送按钮"
   },
   "panel/lib/import-aliases.js": {
     "description": "⬆️ 别名导入解析",

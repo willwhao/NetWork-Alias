@@ -25,12 +25,12 @@
         保留记录
       </label>
       <div class="toolbar-right">
-        <span>版本: 1.6.7</span>
+        <span>版本: 1.7.2</span>
       </div>
     </div>
     <div class="resource-filters" id="resourceFilters" role="tablist" aria-label="资源类型过滤"></div>
     <div class="hint-bar">
-      GET 请求会展示 URL Query 参数；multipart 表单以 Form Data 展示；Preview/Response 旁可复制内容。
+      请求内容 Tab 可编辑参数/请求头后「重新发送」；调用链可点击定位 Sources。
     </div>
 
     <div class="main-area">
@@ -86,6 +86,7 @@
             <div class="body-sub-tabs" id="bodySubTabs">
               <button type="button" data-subtab="preview" class="active">Preview</button>
               <button type="button" data-subtab="raw">Response</button>
+              <button type="button" data-subtab="replay" id="bodySubTabReplay" hidden>重发</button>
             </div>
             <div class="body-action-bar" id="bodyActionBar"></div>
           </div>
@@ -107,6 +108,9 @@
   <script src="lib/general-info.js"></script>
   <script src="lib/form-data.js"></script>
   <script src="lib/content-renderer.js"></script>
+  <script src="lib/replay-draft.js"></script>
+  <script src="lib/replay-ui.js"></script>
+  <script src="lib/request-replay.js"></script>
   <script src="lib/body-actions.js"></script>
   <script src="lib/import-aliases.js"></script>
   <script src="lib/json-context-menu.js"></script>

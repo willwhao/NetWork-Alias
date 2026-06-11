@@ -327,7 +327,7 @@
           visibleColumns: s.visibleColumns || null,
           sortColumn: s.sortColumn || null,
           sortDirection: s.sortDirection || null,
-          bodySubTab: s.bodySubTab || 'preview',
+          bodySubTab: ['preview', 'raw', 'replay'].includes(s.bodySubTab) ? s.bodySubTab : 'preview',
           /** 全字匹配（URL 过滤与 JSON 节点搜索共用） */
           wholeWordMatch: !!s.wholeWordMatch
         });

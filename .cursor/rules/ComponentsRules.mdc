@@ -1,0 +1,75 @@
+---
+description: Vue 组件编写约定（列表壳、Props/Emits、Vuetify 分页、i18n、权限）；与 baserules 一并遵守
+alwaysApply: true
+---
+
+# 组件编写规范（基于 BaseTable 实践）
+
+与 `.cursor/rules/baserules.mdc` **同时生效**：i18n 键完整、自适应与主题、`folder-alias.json` 登记新文件、模板/脚本关键处中文注释等，以 baserules 为准；本文件侧重 **SFC 结构、类型、事件与表格壳**。
+
+## 1. 定位与职责
+
+- **单一职责**：一块 UI + 一段交互；复杂列表拆成「壳组件（表格 + 工具栏 + 分页）」与「页面（数据、路由、弹窗）」。
+- **数据归属**：表格数据、总数、当前页由**父组件**持有；子组件 **Props 传入、Events 上报**。通用壳内**不直接请求 HTTP**（专用业务组件须在文件注释中声明例外）。
+- **可配置、不写死业务**：列、搜索项、操作用 **配置对象 + 枚举**（如 `ElementTypeEnum`、`OperationTypeEnum`），不写死某页的文案或接口字段名。
+
+## 2. 目录与文件
+
+- **同目录收口**：`ComponentName.vue` + `*.types.ts` + 可选 `ComponentName.md`。
+- **类型外置**：对外 Props、子配置、分页类型放在 `*.types.ts`，避免 `<script>` 臃肿。
+- **命名**：组件 `PascalCase`；类型可与组件前缀一致（如 `BaseTableHeaderOptions`），便于检索。
+
+## 3. TypeScript 与 Props
+
+- **泛型与 VO**：业务 VO 常无 string 索引签名；对外可用泛型 `T`，内部再收敛为 `Record<string, unknown>`（与 `BaseTable` 注释做法一致）。
+- **`withDefaults`**：布尔、数字等给出合理默认值（如 `loading: false`）。
+- **可选整块**：`searchBar`、`pagerOptions` 等用 `?`；模板用 `v-if`、`?? []` 兜底。
+
+## 4. 事件（Emits）
+
+- **`defineEmits` 与模板一致**：凡模板中有 `emit('xxx')`，必须在 `defineEmits` 中声明类型与载荷，禁止遗漏。
+- **命名与载荷**：语义化（如 `search`、`page-change`、`page-size-change`）；载荷优先用对象（如 `{ page: number }`）便于扩展。
+- **回调与 emit 一致**：类型里若声明 `onClick` 等，实现中须调用或从类型中移除，避免「配了不生效」。
+
+## 5. 国际化（i18n）
+
+- 展示文案一律 **`t()`** + **locale key**；配置里存 key（如 `title: 'user.name'`），组件内 `t(c.title)`。
+- 各语言 JSON **键齐全**（见 baserules），禁止长期缺失翻译。
+
+## 6. 权限
+
+- 需鉴权的按钮、菜单项使用 **`v-hasPermi`**，权限标识来自配置 `perm?: string | string[]`（与 `BaseTable` 顶部/行操作一致）。
+
+## 7. UI 框架（Vuetify）
+
+- **对齐真实 API**：例如表头 `align` 仅 `start | center | end` 时，先把业务枚举（如 `BaseTableAlign.Left`）映射再传给 `v-data-table`。
+- **分页**：`v-pagination` 的 **`length` = 总页数**，由 `total` 与 `pageSize` 计算（如 `max(1, ceil(total / pageSize))`），**禁止**把 `pageSize` 误当页数。
+- **父子同步**：父组件会更新 `page` / `pageSize` 时，子组件本地状态用 **`watch`** 与 `pagerOptions` 对齐，禁止只初始化读一次。
+- **服务端分页**：常用 `items-per-page="-1"` + `hide-default-footer`，整页数据由父组件请求后一次性传入。
+
+## 8. 表单与搜索
+
+- **触发方式写清**：关键词是仅 Enter、还是带按钮——在注释与 `*.md` 中写明；避免未约定的 `blur` 触发多余请求。
+- **query 形状稳定**：如 `Record<string, unknown>`，字段名与后端一致；`emit('search', {})` 等空查询行为固定，便于页面统一处理。
+
+## 9. 样式与复用
+
+- **类名前缀**：优先复用全局约定（如 `vr-*`、`bt-*`），与 `FilterDrawer` 等保持一致。
+- **删除死代码**：移除已无模板引用的样式块。
+- **多处复用**：两处及以上使用应提取组件或数据驱动配置（与 baserules 一致）。
+
+## 10. 文档与工程
+
+- **可复用组件**维护同目录 **`*.md`**：能力表、Props、Emits、数据流、最小示例；大块配置放在 script `const`，避免模板巨型字面量。
+- **新文件**：在 **`folder-alias.json`** 补充中文说明（与 baserules 一致）。
+
+## 11. 注释
+
+- **契约必注**：泛型取舍、分页公式、父子同步、`emit` 时机、query 约定等，用**简短中文**写在脚本顶部或函数旁。
+- **模板**：关键块（工具栏、抽屉、分页、空状态等）上方用中文说明用途（与 baserules 一致）。
+- 避免对显而易见代码逐行复述。
+
+## 12. 演进与兼容
+
+- **暂未支持的能力**：从配置与文档中移除或标注「后续再接」，并保持 **类型 / UI / `buildXxxQuery`** 一致，避免半套实现。
+- **破坏性变更**：改事件名或 query 形状时，同步更新 `*.md`、`*.types.ts` 及所有引用页。

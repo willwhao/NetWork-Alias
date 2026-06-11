@@ -28,6 +28,8 @@ Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** �
 | 过滤与搜索 | URL/别名/方法等过滤；JSON 节点搜索；全字匹配 |
 | 表格列 | 右键显隐列、拖动表头调序、拖边缘调宽、点击排序 |
 | 导出/导入 | 导出记录与别名 JSON；支持批量修改后重新导入 |
+| **调用链增强** | 解析 parent 异步链；过滤 node_modules；点击跳转 Sources |
+| **重新发送** | 可改 Method / Query / 请求头 / Body，页面内 XHR 重发 |
 
 更多细节见下文各节。
 
@@ -133,10 +135,43 @@ Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** �
 
 **调用链** Tab 下不显示 Preview/Response 子栏：
 
-1. **Request call stack**：JS 调用栈，可点击文件名定位 Sources；右键复制 `url:行:列`
-2. **Request initiator chain**：从页面脚本到当前请求的 URL 链；已捕获请求可点击切换
+1. **Request call stack**：展开 `stack.parent` 异步链；过滤 `node_modules` / axios；展示 `src/.../Page.vue:1172:1` 格式
+2. **点击跳转 Sources**：`chrome.devtools.panels.openResource` + `getResources` 匹配资源
+3. **Request initiator chain**：从页面脚本到当前 API；已捕获请求可点击切换
 
 数据来自 HAR `_initiator`；发起链依赖当前会话已捕获请求向上追溯。
+
+---
+
+## 重新发送请求
+
+**请求内容** Tab 分为三个子 Tab：
+
+| 子 Tab | 说明 |
+|--------|------|
+| **Preview** | 只读 JsonTree（Query / Payload），对齐 Chrome Network；仅复制按钮 |
+| **Request** | 原始请求体文本 |
+| **重发** | 可编辑 **Request URL**（含路径 id）/ Query / Body +「重新发送」 |
+
+在 **概要**、**请求内容 → 重发**、**请求头** Tab 可编辑后点击 **重新发送**：
+
+| 可编辑项 | 说明 |
+|----------|------|
+| Method | 概要 Tab →「编辑 Method」 |
+| URL / Path | 请求内容 → 重发 →「编辑 URL」（可改路径中的 `191` 等资源 id） |
+| Query | 请求内容 → 重发 →「编辑参数」 |
+| 请求头 | 请求头 Tab →「编辑请求头」 |
+| Body | 请求内容 → 重发 →「编辑请求体」 |
+
+**实现要点**（已规避历史问题）：
+
+- 页面内 **XHR**，`withCredentials: false`（对齐 axios，避免跨域 CORS）
+- 自动剔除 `Host`、`Cookie`、`User-Agent` 等非法 Header
+- 默认**只读**展示，点编辑按钮后再改
+- 重发前仅从**编辑态输入框**同步草稿（只读视图不会清空参数）
+- 重发锁防止连续点击；请在**原始请求**上重发，勿选红色 VM 失败条目
+
+**跨域**：页面 `:80` 与 API `:8080` 属不同源；Bearer Token 走 `Authorization` 即可，无需 Cookie。
 
 ---
 
@@ -171,7 +206,10 @@ netWork_alias/
 │       ├── general-info.js      # 概要 General
 │       ├── form-data.js         # Form Data 展示
 │       ├── content-renderer.js  # 多类型内容预览
-│       ├── body-actions.js      # 复制操作
+│       ├── body-actions.js      # 复制 + 重新发送
+│       ├── replay-draft.js      # 重发草稿与 Header 过滤
+│       ├── replay-ui.js           # 可编辑键值表 UI
+│       ├── request-replay.js      # 页面内 XHR 重发
 │       ├── import-aliases.js    # 别名导入
 │       ├── json-context-menu.js # JSON 右键菜单
 │       └── json-tree.js         # JSON 树与搜索高亮
@@ -186,14 +224,17 @@ netWork_alias/
 
 | 项目 | 值 |
 |------|-----|
-| 当前版本 | **1.6.7** |
-| 面板内显示 | 1.6.7（工具栏） |
+| 当前版本 | **1.7.2** |
+| 面板内显示 | 1.7.2（工具栏） |
 
 <details>
-<summary>更新记录（1.5.x – 1.6.x）</summary>
+<summary>更新记录（1.5.x – 1.7.x）</summary>
 
 | 版本 | 变更摘要 |
 |------|----------|
+| **1.7.2** | 重发 Tab 支持编辑完整 Request URL（路径 id、host 等）；与 Query 表双向同步 |
+| **1.7.1** | 请求内容 Preview 恢复 JsonTree；重发 UI 独立为「重发」子 Tab；只读 Query 布局修复 |
+| **1.7.0** | 调用链增强（parent 链、Sources 跳转）；请求重发（可编辑参数/头/Body，XHR，CORS 安全） |
 | **1.6.7** | 别名键去掉 IP/域名，仅「方法 + 路径」；跨 dev/test/prod 环境共用；兼容旧含 origin 的键 |
 | **1.6.6** | 别名键去掉末尾动态 ID，DELETE/PUT 等同资源共用别名 |
 | **1.6.5** | Form Data：键值对 + View source / View parsed |

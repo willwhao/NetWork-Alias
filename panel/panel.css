@@ -770,6 +770,209 @@ body {
   color: #1565c0;
 }
 
+.body-action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.replay-resend-btn {
+  font-weight: 600;
+  color: #1565c0;
+}
+
+/* ---------- 重发编辑区 ---------- */
+.replay-edit-section {
+  margin-bottom: 14px;
+  border: 1px solid #e8e8e8;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.replay-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid #eee;
+  background: #f5f5f5;
+}
+
+.replay-edit-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: #333;
+}
+
+.replay-edit-toggle-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 3px;
+  cursor: pointer;
+  color: #1565c0;
+}
+
+.replay-edit-toggle-btn:hover {
+  background: #e3f2fd;
+}
+
+.replay-section-body {
+  padding: 8px 10px;
+}
+
+.replay-readonly-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.replay-readonly-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.replay-readonly-key {
+  color: #5f6368;
+  font-family: Consolas, Monaco, monospace;
+}
+
+.replay-readonly-value {
+  color: #202124;
+  word-break: break-all;
+  font-family: Consolas, Monaco, monospace;
+}
+
+.replay-kv-table {
+  font-size: 12px;
+}
+
+.replay-kv-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr 28px;
+  gap: 6px;
+  color: #666;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.replay-kv-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 28px;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.replay-kv-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+}
+
+.replay-kv-del {
+  border: none;
+  background: none;
+  color: #d93025;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.replay-kv-add {
+  margin-top: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  border: 1px dashed #bbb;
+  background: #fff;
+  border-radius: 3px;
+  cursor: pointer;
+  color: #1565c0;
+}
+
+.replay-kv-empty {
+  color: #888;
+  font-size: 12px;
+  padding: 4px 0;
+}
+
+.replay-url-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  color: #202124;
+}
+
+.replay-url-input:focus {
+  outline: none;
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 1px #1a73e8;
+}
+
+.replay-url-readonly {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  color: #202124;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.replay-body-textarea {
+  width: 100%;
+  min-height: 120px;
+  box-sizing: border-box;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  resize: vertical;
+}
+
+.replay-body-readonly {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+}
+
+.replay-form-hint,
+.replay-general-hint {
+  font-size: 11px;
+  color: #888;
+  margin: 8px 0;
+  padding: 6px 8px;
+  background: #fff8e1;
+  border-radius: 3px;
+}
+
+.general-method-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.general-method-select {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+
+.general-method-text {
+  font-weight: 600;
+}
+
 .path-method {
   font-weight: 600;
   color: #333;

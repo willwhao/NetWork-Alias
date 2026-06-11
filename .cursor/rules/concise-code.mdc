@@ -1,0 +1,312 @@
+---
+description: 简洁代码规范：少写代码、复用封装、不要过度设计
+alwaysApply: true
+---
+
+# 简洁代码规范
+
+## 核心理念
+
+- **少写代码**：能一行完成绝不写三行
+- **复用优先**：优先查找并使用现有组件、工具、composable
+- **封装抽象**：合理抽象但不要过度设计
+- **不要炫技**：简单直接是最好的
+
+## 编码原则
+
+### 1. 先找后写
+
+**🔍 先查找**：写代码前务必先搜索项目中是否已有类似实现
+- 搜索 `src/components/` 目录查看是否有可用组件
+- 搜索 `src/common/utils/` 查看是否有工具函数
+- 搜索 `src/pages/**/composables/` 查看是否有组合式函数
+- 搜索 `folder-alias.json` 快速定位相关文件
+
+**❌ 禁止**：不要看到需求就马上写新代码
+
+**✅ 正确做法**：先搜索3分钟，找到复用，找不到再写
+
+### 2. 代码简洁
+
+**📝 一行解决**：能用一行搞定的绝不写多行
+
+```typescript
+// ❌ 错误示范
+const arr = [];
+for (let i = 0; i < data.length; i++) {
+  if (data[i].active) {
+    arr.push(data[i]);
+  }
+}
+const result = arr;
+
+// ✅ 正确示范
+const result = data.filter(item => item.active);
+```
+
+**🧠 函数式编程**：优先使用 `map`、`filter`、`reduce`、`some`、`every`、`find`
+
+```typescript
+// ❌ 啰嗦写法
+let hasActive = false;
+for (const item of items) {
+  if (item.active) {
+    hasActive = true;
+    break;
+  }
+}
+
+// ✅ 简洁写法
+const hasActive = items.some(item => item.active);
+```
+
+### 3. 合理复用
+
+**🔄 抽取逻辑**：相同或相似逻辑出现2次以上，立即抽取为composable或工具函数
+
+```typescript
+// ❌ 重复代码
+// 文件1
+const formatDate = (date) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// 文件2
+const formatDateTime = (date) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// ✅ 抽取复用
+// src/common/utils/date.ts
+export const formatDate = (date) => {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+```
+
+**🎯 数据驱动**：能用配置/枚举的就不要写硬编码
+
+```typescript
+// ❌ 硬编码
+if (type === 'add') {
+  btnText = '新增';
+  btnColor = 'primary';
+} else if (type === 'edit') {
+  btnText = '编辑';
+  btnColor = 'warning';
+} else if (type === 'delete') {
+  btnText = '删除';
+  btnColor = 'error';
+}
+
+// ✅ 配置驱动
+const ACTION_CONFIG = {
+  add: { text: '新增', color: 'primary' },
+  edit: { text: '编辑', color: 'warning' },
+  delete: { text: '删除', color: 'error' }
+};
+
+const config = ACTION_CONFIG[type];
+```
+
+### 4. 封装但不过度
+
+**🎁 适度封装**：封装是为了复用，不是为了封装而封装
+
+```typescript
+// ❌ 过度封装
+// 只在一个地方用，却封装成了复杂的composable
+export const useSingleCase = () => {
+  const count = ref(0);
+  const increment = () => count.value++;
+  const decrement = () => count.value--;
+  return { count, increment, decrement };
+};
+
+// ✅ 直接写
+const count = ref(0);
+const increment = () => count.value++;
+const decrement = () => count.value--;
+```
+
+**📦 封装判断标准**：
+- ✅ 逻辑会在2个或以上地方使用 → 封装
+- ✅ 逻辑复杂、容易出错 → 封装
+- ❌ 逻辑简单、只在1个地方使用 → 不要封装
+
+### 5. 工具函数优先
+
+**🔧 使用已有工具**：项目中已有大量工具函数，优先使用
+
+```typescript
+// src/common/utils/ 下有很多工具，写代码前先看一眼
+// - useDictOptions.ts - 字典选项
+// - date.ts - 日期工具
+// - permission.ts - 权限工具
+// - ...
+```
+
+## Vue 组件规范
+
+### 1. 优先使用现有组件
+
+**📋 组件清单**：写组件前先确认是否已有类似组件
+- `BaseTable` - 表格组件
+- `ResourceFormShell` - 表单弹窗/抽屉
+- `FilterDrawer` - 筛选抽屉
+- `ConfirmDeleteDialog` - 删除确认弹窗
+- `VrCascader` - 级联选择器
+- `DateTimePickerField` - 日期选择
+- ...
+
+### 2. 组件复用原则
+
+**🎨 相似场景复用**：新增、编辑、查看等场景，尽量用同一个组件加参数控制
+
+```vue
+<!-- ❌ 平行实现 -->
+<template>
+  <AddDialog v-if="mode === 'add'" />
+  <EditDialog v-else-if="mode === 'edit'" />
+  <ViewDialog v-else />
+</template>
+
+<!-- ✅ 数据驱动 -->
+<template>
+  <ResourceFormShell 
+    :mode="mode" 
+    :fields="getFieldsByMode(mode)"
+    :title="getTitleByMode(mode)"
+  />
+</template>
+```
+
+### 3. Props/Emits 精简
+
+**🔌 Props 设计**：Props不要太多太复杂，保持简单
+
+```typescript
+// ❌ Props过多
+interface Props {
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  footerText?: string;
+  showFooter?: boolean;
+  showHeader?: boolean;
+  showIcon?: boolean;
+  iconName?: string;
+  iconColor?: string;
+  // ... 10+个props
+}
+
+// ✅ 精简合理
+interface Props {
+  title?: string;
+  mode?: 'add' | 'edit' | 'view';
+  config?: Partial<DialogConfig>;
+}
+```
+
+## 样式规范
+
+### 1. 复用全局样式
+
+**🎨 全局Token优先**：不要重复定义CSS变量和工具类
+
+```vue
+<!-- ❌ 重复定义 -->
+<style scoped>
+.my-color {
+  color: #1976d2; /* 与主题色重复 */
+}
+.my-mt {
+  margin-top: 16px; /* 与全局工具类重复 */
+}
+</style>
+
+<!-- ✅ 复用全局 -->
+<template>
+  <div class="text-primary mt-4"></div>
+</template>
+```
+
+### 2. 样式简洁
+
+**📏 少写样式**：能用HTML语义和Vuetify组件解决的就不要写CSS
+
+```vue
+<!-- ❌ 写很多样式 -->
+<template>
+  <div class="custom-list">
+    <div class="custom-item" v-for="item in items">{{ item }}</div>
+  </div>
+</template>
+<style scoped>
+.custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.custom-item {
+  padding: 8px 12px;
+  border: 1px solid #eee;
+  border-radius: 4px;
+}
+</style>
+
+<!-- ✅ 用Vuetify组件 -->
+<template>
+  <v-list>
+    <v-list-item v-for="item in items" :key="item">{{ item }}</v-list-item>
+  </v-list>
+</template>
+```
+
+## 注释规范
+
+**💬 注释要少但精**
+
+```typescript
+// ❌ 废话注释
+const count = ref(0); // 定义count变量，初始值0
+
+// ✅ 只在非直观逻辑处加注释
+const count = ref(0);
+const increment = () => count.value++;
+const calculateSpecialValue = () => {
+  // 特殊算法：这里需要处理边界情况xxx
+  return count.value * 2 + 1;
+};
+```
+
+## 工程实践
+
+### 1. 不要重复造轮子
+
+**🛞 先搜索后动手**：
+1. 搜索组件库：`src/components/`
+2. 搜索工具函数：`src/common/utils/`
+3. 搜索composables：`src/**/composables/`
+4. 搜索类型定义：`src/types/`
+
+### 2. 代码审查清单
+
+提交代码前自问：
+- ✅ 是否有重复代码可以抽取？
+- ✅ 是否可以用更简洁的写法？
+- ✅ 是否有现成组件可以复用？
+- ✅ 是否过度封装了？
+- ✅ 代码量是否可以再减少？
+
+## 检查清单
+
+- [ ] 写代码前先搜索3分钟是否有现成实现
+- [ ] 重复逻辑出现2次以上立即抽取
+- [ ] 能用工具函数的不自己写
+- [ ] 能用配置的不写硬编码
+- [ ] 能用现有组件的不写新组件
+- [ ] 代码简洁，没有冗余
+- [ ] 适度封装，不过度设计

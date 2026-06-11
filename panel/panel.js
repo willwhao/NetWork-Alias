@@ -43,6 +43,19 @@
   } = NeUtils;
 
   const { bindBodyActionBar, hideBodyActionBar } = NeBodyActions;
+  const {
+    createDraftFromRecord,
+    buildUrlFromDraft,
+    isExtensionReplayCapture
+  } = NeReplayDraft;
+  const {
+    renderRequestUrlSection,
+    renderQueryParamsSection,
+    renderRequestHeadersSection,
+    renderRequestBodySection,
+    flushDraftFromDom
+  } = NeReplayUI;
+  const { executeReplay, isReplayInFlight } = NeRequestReplay;
 
   const {
     TABLE_COLUMNS,
@@ -83,7 +96,7 @@
   let sortColumn = null;
   /** @type {'asc'|'desc'|null} */
   let sortDirection = null;
-  /** @type {'preview'|'raw'} 响应/请求内容子 Tab */
+  /** @type {'preview'|'raw'|'replay'} 响应/请求内容子 Tab */
   let bodySubTab = 'preview';
   /** 双击设别名后短暂忽略列表 click */
   let suppressListClickUntil = 0;
@@ -93,6 +106,9 @@
   let draggingColumnId = null;
   /** 全字匹配（顶部 URL 过滤与详情 JSON 搜索共用，持久化） */
   let wholeWordMatch = false;
+  /** 重发草稿与编辑状态 */
+  const replayDrafts = new Map();
+  const replayEditState = new Map();
 
   // DOM
   const filterInput = document.getElementById('filterInput');
@@ -147,7 +163,7 @@
     visibleColumns = normalizeVisibleColumns(settings.visibleColumns);
     sortColumn = settings.sortColumn || null;
     sortDirection = settings.sortDirection || null;
-    bodySubTab = settings.bodySubTab === 'raw' ? 'raw' : 'preview';
+    bodySubTab = normalizeBodySubTab(activeTab, settings.bodySubTab);
     wholeWordMatch = !!settings.wholeWordMatch;
     preserveLogEl.checked = preserveLog;
     syncWholeWordCheckboxes();
@@ -280,7 +296,14 @@
 
     detailTabs.querySelectorAll('button').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (activeTab === 'request' && bodySubTab === 'replay') {
+          const rec = getSelectedRecord();
+          if (rec) syncReplayDraftFromDom(rec);
+        }
         activeTab = btn.dataset.tab;
+        if (activeTab === 'response' && bodySubTab === 'replay') {
+          bodySubTab = 'preview';
+        }
         detailTabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
         renderDetail();
       });
@@ -290,14 +313,17 @@
       bodySubTabsEl.querySelectorAll('button').forEach((btn) => {
         btn.addEventListener('click', () => {
           const sub = btn.dataset.subtab;
-          if (sub === 'preview' || sub === 'raw') {
-            bodySubTab = sub;
-            saveSettings({ bodySubTab: sub });
-            bodySubTabsEl.querySelectorAll('button').forEach((b) => {
-              b.classList.toggle('active', b === btn);
-            });
-            renderDetail();
+          if (sub !== 'preview' && sub !== 'raw' && sub !== 'replay') return;
+          if (activeTab === 'request' && bodySubTab === 'replay' && sub !== 'replay') {
+            const rec = getSelectedRecord();
+            if (rec) syncReplayDraftFromDom(rec);
           }
+          bodySubTab = sub;
+          saveSettings({ bodySubTab: sub });
+          bodySubTabsEl.querySelectorAll('button').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          renderDetail();
         });
       });
     }
@@ -703,36 +729,178 @@
     });
   }
 
-  /** 显示/更新 Preview · Response 子 Tab */
+  /** 显示/更新 Preview · Response 子 Tab 与操作栏 */
   function updateBodySubTabsVisibility() {
+    updateDetailChrome(getSelectedRecord());
+  }
+
+  function findReplaySourceRecord(record) {
+    if (!record || !isExtensionReplayCapture(record)) return record;
+    const base = record.urlBase || record.url.split('?')[0];
+    for (let i = records.length - 1; i >= 0; i--) {
+      const r = records[i];
+      if (r.id === record.id || isExtensionReplayCapture(r)) continue;
+      if (r.method !== record.method) continue;
+      const rBase = r.urlBase || r.url.split('?')[0];
+      if (rBase === base) return r;
+    }
+    return record;
+  }
+
+  function getReplayDraftKey(record) {
+    if (!record) return null;
+    return findReplaySourceRecord(record).id;
+  }
+
+  function getOrCreateReplayDraft(record) {
+    if (!record) return null;
+    const key = getReplayDraftKey(record);
+    if (!replayDrafts.has(key)) {
+      replayDrafts.set(key, createDraftFromRecord(findReplaySourceRecord(record)));
+    }
+    return replayDrafts.get(key);
+  }
+
+  function syncReplayDraftFromDom(record) {
+    const draft = getOrCreateReplayDraft(record);
+    if (draft && detailContent && flushDraftFromDom) {
+      flushDraftFromDom(draft, detailContent);
+    }
+    return draft;
+  }
+
+  function getReplayEditState(record) {
+    const key = record ? getReplayDraftKey(record) : null;
+    if (key == null) return { query: false, headers: false, body: false, method: false, url: false };
+    if (!replayEditState.has(key)) {
+      replayEditState.set(key, { query: false, headers: false, body: false, method: false, url: false });
+    }
+    return replayEditState.get(key);
+  }
+
+  function toggleReplayEdit(record, key, value) {
+    const state = getReplayEditState(record);
+    if (state[key] && value === false && record) syncReplayDraftFromDom(record);
+    state[key] = value;
+    renderDetail();
+  }
+
+  function handleResendRequest(draft) {
+    if (isReplayInFlight()) {
+      showCopyToast('重发进行中，请稍候…');
+      return Promise.resolve({ error: 'in flight' });
+    }
+    return new Promise((resolve) => {
+      executeReplay(draft, (result, isException) => {
+        if (isException || (result && result.error)) {
+          const hint = result && result.corsHint ? ` ${result.corsHint}` : '';
+          showCopyToast(`重发失败: ${(result && result.error) || '未知错误'}${hint}`);
+        } else if (result && result.status === 0) {
+          showCopyToast('重发失败: 网络错误 status 0（检查 CORS）');
+        } else if (result) {
+          const sentUrl = (draft && buildUrlFromDraft(draft)) || result.url || '';
+          showCopyToast(`已重发 ${result.method} ${sentUrl} → ${result.status} ${result.statusText || ''}`);
+        }
+        resolve(result);
+        const busyBtn = bodyActionBar && bodyActionBar.querySelector('.replay-resend-btn');
+        if (busyBtn && busyBtn._syncReplayBusy) busyBtn._syncReplayBusy();
+      });
+    });
+  }
+
+  function normalizeBodySubTab(tab, sub) {
+    if (tab === 'response' && sub === 'replay') return 'preview';
+    if (sub === 'raw' || sub === 'replay' || sub === 'preview') return sub;
+    return 'preview';
+  }
+
+  function shouldShowResendButton() {
+    return (
+      ['general', 'requestHeaders'].includes(activeTab) ||
+      (activeTab === 'request' && bodySubTab === 'replay')
+    );
+  }
+
+  function updateDetailChrome(record) {
     if (!bodySubRow) return;
-    const show = activeTab === 'response' || activeTab === 'request';
-    bodySubRow.hidden = !show;
-    if (!show) {
+    const isBodyTab = activeTab === 'response' || activeTab === 'request';
+    const isResendChromeTab = ['general', 'requestHeaders'].includes(activeTab);
+    const showBar = (isBodyTab || isResendChromeTab) && !!record;
+    bodySubRow.hidden = !showBar;
+    if (!showBar) {
       hideBodyActionBar(bodyActionBar);
       return;
     }
-    const rawBtn = bodySubTabsEl && bodySubTabsEl.querySelector('[data-subtab="raw"]');
-    if (rawBtn) {
-      rawBtn.textContent = activeTab === 'response' ? 'Response' : 'Request';
-    }
     if (bodySubTabsEl) {
+      bodySubTabsEl.hidden = !isBodyTab;
+      const rawBtn = bodySubTabsEl.querySelector('[data-subtab="raw"]');
+      if (rawBtn) rawBtn.textContent = activeTab === 'response' ? 'Response' : 'Request';
+      const replayBtn = bodySubTabsEl.querySelector('[data-subtab="replay"]');
+      if (replayBtn) replayBtn.hidden = activeTab !== 'request';
       bodySubTabsEl.querySelectorAll('button').forEach((btn) => {
+        if (btn.hidden) return;
         btn.classList.toggle('active', btn.dataset.subtab === bodySubTab);
       });
     }
+    if (record) setupDetailActionBar(record);
   }
 
-  /** 绑定 Preview/Response 操作栏（复制等） */
-  function setupBodyActionBar(record) {
+  function setupDetailActionBar(record) {
     if (!bodyActionBar || !record) return;
     bindBodyActionBar(bodyActionBar, {
       record,
       tab: activeTab,
       bodySubTab,
       getRawBodyText,
-      onCopyDone: showCopyToast
+      onCopyDone: showCopyToast,
+      showResend: shouldShowResendButton(),
+      getDraft: () => syncReplayDraftFromDom(record),
+      onResend: handleResendRequest,
+      isReplayInFlight
     });
+  }
+
+  function renderRequestReplayView(container, record, draft) {
+    const editState = getReplayEditState(record);
+    const onDraftChange = () => {
+      const url = buildUrlFromDraft(draft);
+      if (pathHint && activeTab === 'request') {
+        pathHint.textContent = `${(draft.method || record.method).toUpperCase()} ${url}`;
+        pathHint.title = url;
+      }
+      const urlReadonly = container.querySelector('.replay-url-readonly');
+      if (urlReadonly) urlReadonly.textContent = url;
+    };
+    renderRequestUrlSection(container, draft, {
+      editing: editState.url,
+      onToggleEdit: (v) => toggleReplayEdit(record, 'url', v),
+      onChange: onDraftChange,
+      onUrlApplied: () => renderDetail()
+    });
+    renderQueryParamsSection(container, draft, {
+      editing: editState.query,
+      onToggleEdit: (v) => toggleReplayEdit(record, 'query', v),
+      onChange: onDraftChange
+    });
+    const showBody =
+      draft.body ||
+      (record.requestRaw && record.requestRaw !== '(无请求体)' && record.requestRaw !== '(加载中…)') ||
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes((draft.method || '').toUpperCase());
+    if (showBody) {
+      renderRequestBodySection(container, draft, {
+        editing: editState.body,
+        onToggleEdit: (v) => toggleReplayEdit(record, 'body', v),
+        onChange: onDraftChange
+      });
+    }
+    if (global.NeFormData && NeFormData.isFormDataRecord(record)) {
+      const note = document.createElement('div');
+      note.className = 'replay-form-hint';
+      note.textContent = '以下为原始 Form Data 只读参考；重发前可点「编辑请求体」修改。';
+      container.appendChild(note);
+      NeFormData.renderFormDataSection(container, record);
+    }
+    onDraftChange();
   }
 
   function showCopyToast(msg) {
@@ -757,22 +925,16 @@
       return;
     }
     pathHint.hidden = false;
-    if (activeTab === 'request' && record.queryParamsList && record.queryParamsList.length) {
-      pathHint.innerHTML = '';
-      const method = document.createElement('span');
-      method.className = 'path-method';
-      method.textContent = `${record.method} `;
-      const base = document.createElement('span');
-      base.className = 'path-base';
-      base.textContent = record.urlBase || record.url;
-      base.title = record.urlBase || record.url;
-      const q = document.createElement('span');
-      q.className = 'path-query';
-      q.textContent = ` ?${record.url.split('?')[1] || ''}`;
-      q.title = 'URL Query 参数已在下方 Query String Parameters 中展示';
-      pathHint.appendChild(method);
-      pathHint.appendChild(base);
-      pathHint.appendChild(q);
+    if (activeTab === 'request') {
+      if (bodySubTab === 'replay') {
+        const draft = getOrCreateReplayDraft(record);
+        const url = buildUrlFromDraft(draft);
+        pathHint.textContent = `${(draft.method || record.method).toUpperCase()} ${url}`;
+        pathHint.title = url;
+      } else {
+        pathHint.textContent = record.url;
+        pathHint.title = record.url;
+      }
     } else {
       pathHint.textContent = record.url;
     }
@@ -1168,11 +1330,22 @@
   }
 
   function renderDetail() {
+    const prev = getSelectedRecord();
+    if (
+      prev &&
+      detailContent &&
+      detailContent.childElementCount &&
+      activeTab === 'request' &&
+      bodySubTab === 'replay'
+    ) {
+      syncReplayDraftFromDom(prev);
+    }
+
     detailContent.innerHTML = '';
     pathHint.textContent = '';
     jsonViewer = null;
 
-    const r = getSelectedRecord();
+    const r = prev || getSelectedRecord();
     if (!r) {
       detailContent.textContent = '请选择一条记录';
       if (detailToolbar) detailToolbar.classList.add('hidden');
@@ -1184,20 +1357,26 @@
     updateDetailToolbarVisibility(r);
 
     if (activeTab === 'general') {
-      if (bodySubRow) bodySubRow.hidden = true;
+      updateDetailChrome(r);
       if (detailToolbar) detailToolbar.classList.add('hidden');
-      hideBodyActionBar(bodyActionBar);
       pathHint.hidden = true;
+      const draft = getOrCreateReplayDraft(r);
+      const editState = getReplayEditState(r);
       const generalInfo =
         r.general ||
         buildGeneralFromHar(
           {},
           r.url,
-          r.method,
+          draft.method || r.method,
           { status: r.status, statusText: '' },
           r.requestHeaders
         );
-      renderGeneralView(detailContent, generalInfo);
+      renderGeneralView(detailContent, generalInfo, {
+        draft,
+        methodEditing: editState.method,
+        onToggleMethodEdit: (v) => toggleReplayEdit(r, 'method', v),
+        onMethodChange: (m) => { draft.method = m; }
+      });
       searchCount.textContent = '0个结果';
       return;
     }
@@ -1227,8 +1406,14 @@
     updatePathHint(r);
 
     if (activeTab === 'response' || activeTab === 'request') {
-      updateBodySubTabsVisibility();
-      setupBodyActionBar(r);
+      updateDetailChrome(r);
+      if (activeTab === 'request' && bodySubTab === 'replay') {
+        const draft = getOrCreateReplayDraft(r);
+        renderRequestReplayView(detailContent, r, draft);
+        searchCount.textContent = '0个结果';
+        if (detailToolbar) detailToolbar.classList.add('hidden');
+        return;
+      }
       if (bodySubTab === 'raw') {
         renderRawBody(detailContent, r, activeTab);
         searchCount.textContent = '0个结果';
@@ -1247,12 +1432,25 @@
       return;
     }
 
+    if (activeTab === 'requestHeaders') {
+      updateDetailChrome(r);
+      if (detailToolbar) detailToolbar.classList.add('hidden');
+      const draft = getOrCreateReplayDraft(r);
+      const editState = getReplayEditState(r);
+      renderRequestHeadersSection(detailContent, draft, {
+        editing: editState.headers,
+        onToggleEdit: (v) => toggleReplayEdit(r, 'headers', v),
+        onChange: () => {}
+      });
+      searchCount.textContent = '0个结果';
+      return;
+    }
+
     if (bodySubRow) bodySubRow.hidden = true;
     hideBodyActionBar(bodyActionBar);
 
     let data;
     if (activeTab === 'responseHeaders') data = r.responseHeaders;
-    else if (activeTab === 'requestHeaders') data = r.requestHeaders;
 
     if (typeof data === 'object' && data !== null) {
       jsonViewer = new JsonTreeViewer(detailContent, { pathLabelEl: null });
@@ -1271,7 +1469,7 @@
   function exportData() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      version: '1.6.7',
+      version: '1.7.2',
       aliases,
       records: records.map((r) => ({
         name: r.name,

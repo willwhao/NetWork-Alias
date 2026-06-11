@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "apifox-project-8118405": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "apifox-mcp-server@latest",
+        "--project-id=8118405"
+      ],
+      "env": {
+        "APIFOX_ACCESS_TOKEN": "afxp_749b3a1Kr98Oq8suI4vaoFsdaOLlhxzwLy0t"
+      }
+    }
+  }
+}
