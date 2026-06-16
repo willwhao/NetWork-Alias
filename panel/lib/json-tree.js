@@ -8,7 +8,161 @@
     findSearchMatchRanges,
     mergeMatchRanges
   } = global.NeUtils;
-  const { bindJsonLeafContextMenu } = global.NeJsonContextMenu || {};
+  const {
+    bindJsonRowContextMenu,
+    resolvePopupData,
+    valueToCopyString
+  } = global.NeJsonContextMenu || {};
+
+  function getPopupStackLevel() {
+    return document.querySelectorAll('.jt-popup-overlay').length;
+  }
+
+  /** 继承外层详情工具栏的搜索选项（若存在） */
+  function readOuterSearchDefaults() {
+    const nodeSearch = document.getElementById('nodeSearch');
+    const searchCase = document.getElementById('searchCase');
+    const searchFuzzy = document.getElementById('searchFuzzy');
+    const searchWholeWord = document.getElementById('searchWholeWord');
+    return {
+      query: nodeSearch ? nodeSearch.value : '',
+      caseSensitive: searchCase ? searchCase.checked : false,
+      fuzzy: searchFuzzy ? searchFuzzy.checked : false,
+      wholeWord: searchWholeWord ? searchWholeWord.checked : false
+    };
+  }
+
+  /**
+   * 弹窗内 JSON 节点搜索栏（黄底高亮与外层一致）
+   * @param {JsonTreeViewer} viewer
+   */
+  function mountPopupSearchToolbar(viewer) {
+    const toolbar = document.createElement('div');
+    toolbar.className = 'jt-popup-toolbar detail-toolbar';
+
+    const label = document.createElement('span');
+    label.textContent = '搜索节点:';
+    toolbar.appendChild(label);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = '通过键/值查询节点';
+    toolbar.appendChild(input);
+
+    const mkCheck = (text, title) => {
+      const lab = document.createElement('label');
+      if (title) lab.title = title;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(` ${text}`));
+      toolbar.appendChild(lab);
+      return cb;
+    };
+
+    const caseCb = mkCheck('Aa');
+    const fuzzyCb = mkCheck('模糊查找');
+    const wholeCb = mkCheck('全字匹配', '仅匹配完整单词；开启模糊查找时不生效');
+    const loopCb = mkCheck('循环');
+
+    const nav = document.createElement('span');
+    nav.className = 'search-nav';
+    const countEl = document.createElement('span');
+    countEl.textContent = '0个结果';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.textContent = '↑';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.textContent = '↓';
+    nav.appendChild(countEl);
+    nav.appendChild(prevBtn);
+    nav.appendChild(nextBtn);
+    toolbar.appendChild(nav);
+
+    const defaults = readOuterSearchDefaults();
+    input.value = defaults.query;
+    caseCb.checked = defaults.caseSensitive;
+    fuzzyCb.checked = defaults.fuzzy;
+    wholeCb.checked = defaults.wholeWord;
+
+    const applySearch = () => {
+      viewer.setSearchOptions({
+        query: input.value,
+        caseSensitive: caseCb.checked,
+        fuzzy: fuzzyCb.checked,
+        wholeWord: wholeCb.checked
+      });
+      countEl.textContent = `${viewer.getMatchCount()}个结果`;
+    };
+
+    const goMatch = (dir) => {
+      if (!viewer.getMatchCount()) return;
+      if (dir > 0) viewer.nextMatch();
+      else viewer.prevMatch();
+    };
+
+    input.addEventListener('input', applySearch);
+    caseCb.addEventListener('change', applySearch);
+    fuzzyCb.addEventListener('change', applySearch);
+    wholeCb.addEventListener('change', applySearch);
+    nextBtn.addEventListener('click', () => goMatch(1));
+    prevBtn.addEventListener('click', () => goMatch(-1));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') goMatch(e.shiftKey ? -1 : 1);
+    });
+
+    applySearch();
+    setTimeout(() => input.focus(), 0);
+    return toolbar;
+  }
+
+  /**
+   * 行内快捷操作：复制 / 格式化复制 / 弹窗解析（与外层一致）
+   */
+  function appendJsonRowActions(parent, key, value) {
+    const actions = document.createElement('span');
+    actions.className = 'jt-json-action';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'jt-btn-copy';
+    copyBtn.title = '复制 Value';
+    copyBtn.textContent = '⎘';
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(valueToCopyString(value));
+    });
+    actions.appendChild(copyBtn);
+
+    const popupData = resolvePopupData ? resolvePopupData(value) : null;
+    if (popupData !== null) {
+      const fmtBtn = document.createElement('button');
+      fmtBtn.type = 'button';
+      fmtBtn.className = 'jt-btn-fmt';
+      fmtBtn.title = '复制格式化后的值';
+      fmtBtn.textContent = '{}';
+      fmtBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        navigator.clipboard.writeText(JSON.stringify(popupData, null, 2));
+      });
+      actions.appendChild(fmtBtn);
+
+      const parseBtn = document.createElement('button');
+      parseBtn.type = 'button';
+      parseBtn.className = 'jt-btn-parse';
+      parseBtn.title = '查看格式化后的值（弹窗）';
+      parseBtn.textContent = '{ }';
+      parseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showJsonPopup(key || 'data', popupData);
+      });
+      actions.appendChild(parseBtn);
+    }
+
+    parent.appendChild(actions);
+    return actions;
+  }
 
   class JsonTreeViewer {
     /**
@@ -103,12 +257,24 @@
     }
 
     /**
-     * 当前行是否命中搜索（草图效果：仅键名含关键词则整行高亮，如 userId / flowGroupId）
+     * 当前行是否命中搜索（键名或值匹配则整行黄底高亮）
      * @param {string} key
+     * @param {*} value
      */
-    rowMatchesSearch(key) {
-      if (!this.searchQuery || key === '') return false;
-      return this.getHighlightRanges(key).length > 0;
+    valueSearchText(value) {
+      if (value === null) return 'null';
+      if (value === undefined) return '';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'object') return '';
+      return String(value);
+    }
+
+    rowMatchesSearch(key, value) {
+      if (!this.searchQuery) return false;
+      if (key !== '' && this.getHighlightRanges(key).length > 0) return true;
+      const text = this.valueSearchText(value);
+      if (text && this.getHighlightRanges(text).length > 0) return true;
+      return false;
     }
 
     /**
@@ -127,7 +293,7 @@
       const host = this.container;
       const hostRect = host.getBoundingClientRect();
       const hostWidth = Math.round(hostRect.width);
-      host.querySelectorAll('.jt-leaf.jt-row-hit').forEach((row) => {
+      host.querySelectorAll('.jt-leaf.jt-row-hit, .jt-summary.jt-row-hit').forEach((row) => {
         const rowLeft = row.getBoundingClientRect().left;
         const indent = Math.max(0, Math.round(rowLeft - hostRect.left));
         row.style.setProperty('--jt-row-indent', `${indent}px`);
@@ -191,6 +357,13 @@
         if (!isRoot) summary.appendChild(label);
         summary.appendChild(typeLabel);
 
+        if (!isRoot && bindJsonRowContextMenu) {
+          bindJsonRowContextMenu(summary, key, value);
+        }
+        if (!isRoot) {
+          appendJsonRowActions(summary, key, value);
+        }
+
         const children = document.createElement('div');
         children.className = 'jt-children';
 
@@ -212,12 +385,13 @@
         wrap.appendChild(summary);
         wrap.appendChild(children);
 
-        // 不对 Object/Array 的 summary 行高亮，避免出现「整块区域发黄」（仅叶子键值行高亮）
+        if (!isRoot && this.rowMatchesSearch(key, value)) {
+          this.registerRowHit(summary);
+        }
 
         return wrap;
       }
 
-      // 原始值叶子节点
       const line = document.createElement('div');
       line.className = 'jt-leaf';
       const keySpan = document.createElement('span');
@@ -228,65 +402,17 @@
       const display = typeof value === 'string' ? `"${value}"` : String(value);
       valSpan.textContent = display;
 
-      // 右键复制菜单（所有叶子节点）
-      if (bindJsonLeafContextMenu) {
-        bindJsonLeafContextMenu(line, key, value);
-      }
-
-      // 未转义 JSON 字符串：提供解析与快捷复制按钮
-      if (typeof value === 'string' && looksLikeJsonString(value)) {
-        const parsed = tryParseJson(value);
-        if (parsed !== null) {
-          const actions = document.createElement('span');
-          actions.className = 'jt-json-action';
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'jt-btn-parse';
-          btn.title = '查看格式化后的值（弹窗）';
-          btn.textContent = '{ }';
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            showJsonPopup(key, parsed);
-          });
-          const copyBtn = document.createElement('button');
-          copyBtn.type = 'button';
-          copyBtn.className = 'jt-btn-copy';
-          copyBtn.title = '复制原始值';
-          copyBtn.textContent = '⎘';
-          copyBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            navigator.clipboard.writeText(value);
-          });
-          const fmtBtn = document.createElement('button');
-          fmtBtn.type = 'button';
-          fmtBtn.className = 'jt-btn-fmt';
-          fmtBtn.title = '复制格式化后的值';
-          fmtBtn.textContent = '{}';
-          fmtBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            navigator.clipboard.writeText(JSON.stringify(parsed, null, 2));
-          });
-          actions.appendChild(copyBtn);
-          actions.appendChild(fmtBtn);
-          actions.appendChild(btn);
-          line.appendChild(keySpan);
-          line.appendChild(valSpan);
-          line.appendChild(actions);
-          wrap.appendChild(line);
-
-          if (this.rowMatchesSearch(key)) {
-            this.registerRowHit(line);
-          }
-
-          return wrap;
-        }
-      }
-
       line.appendChild(keySpan);
       line.appendChild(valSpan);
+
+      if (bindJsonRowContextMenu) {
+        bindJsonRowContextMenu(line, key, value);
+      }
+      appendJsonRowActions(line, key, value);
+
       wrap.appendChild(line);
 
-      if (this.rowMatchesSearch(key)) {
+      if (this.rowMatchesSearch(key, value)) {
         this.registerRowHit(line);
       }
 
@@ -295,11 +421,16 @@
   }
 
   /**
-   * 弹窗展示解析后的 JSON
+   * 弹窗展示解析后的 JSON（支持嵌套弹窗）
    */
   function showJsonPopup(title, data) {
+    const level = getPopupStackLevel();
+    const zIndex = 10000 + level * 10;
+
     const overlay = document.createElement('div');
     overlay.className = 'jt-popup-overlay';
+    overlay.style.zIndex = String(zIndex);
+
     const box = document.createElement('div');
     box.className = 'jt-popup-box';
     const header = document.createElement('div');
@@ -314,15 +445,20 @@
     body.className = 'jt-popup-body';
     const viewer = new JsonTreeViewer(body);
     viewer.setData(data);
+    const toolbar = mountPopupSearchToolbar(viewer);
     box.appendChild(header);
+    box.appendChild(toolbar);
     box.appendChild(body);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
+
     const remove = () => overlay.remove();
     close.addEventListener('click', remove);
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) remove();
     });
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.addEventListener('contextmenu', (e) => e.stopPropagation());
   }
 
   global.JsonTreeViewer = JsonTreeViewer;

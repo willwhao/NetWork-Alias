@@ -6,6 +6,14 @@
 
   let menuEl = null;
 
+  function getPopupStackLevel() {
+    return document.querySelectorAll('.jt-popup-overlay').length;
+  }
+
+  function menuZIndex() {
+    return 10001 + getPopupStackLevel() * 10;
+  }
+
   function ensureMenu() {
     if (menuEl) return menuEl;
     menuEl = document.createElement('div');
@@ -14,7 +22,9 @@
     document.body.appendChild(menuEl);
     document.addEventListener('click', hideMenu);
     document.addEventListener('contextmenu', (e) => {
-      if (!menuEl.contains(e.target)) hideMenu();
+      if (menuEl.contains(e.target)) return;
+      if (e.target.closest('.jt-leaf, .jt-summary')) return;
+      hideMenu();
     });
     return menuEl;
   }
@@ -38,6 +48,22 @@
   function valueToDisplayPair(key, value) {
     if (typeof value === 'string') return `${key}: "${value}"`;
     return `${key}: ${valueToCopyString(value)}`;
+  }
+
+  function isComplexValue(value) {
+    if (value !== null && typeof value === 'object') return true;
+    if (typeof value === 'string' && looksLikeJsonString(value)) {
+      return tryParseJson(value) !== null;
+    }
+    return false;
+  }
+
+  function resolvePopupData(value) {
+    if (value !== null && typeof value === 'object') return value;
+    if (typeof value === 'string' && looksLikeJsonString(value)) {
+      return tryParseJson(value);
+    }
+    return null;
   }
 
   /**
@@ -67,19 +93,18 @@
     addItem('复制 Value', () => copyText(valueToCopyString(value)));
     addItem('复制 Key 和 Value', () => copyText(valueToDisplayPair(key, value)));
 
-    if (typeof value === 'string' && looksLikeJsonString(value)) {
-      const parsed = tryParseJson(value);
-      if (parsed !== null) {
-        addItem('复制格式化后的值', () =>
-          copyText(JSON.stringify(parsed, null, 2))
-        );
-        addItem('查看格式化后的值', () => {
-          if (global.showJsonPopup) global.showJsonPopup(key, parsed);
-        });
-      }
+    const popupData = resolvePopupData(value);
+    if (popupData !== null) {
+      addItem('复制格式化后的值', () =>
+        copyText(JSON.stringify(popupData, null, 2))
+      );
+      addItem('查看格式化后的值', () => {
+        if (global.showJsonPopup) global.showJsonPopup(key || 'data', popupData);
+      });
     }
 
     menu.hidden = false;
+    menu.style.zIndex = String(menuZIndex());
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
 
@@ -93,19 +118,28 @@
   }
 
   /**
-   * 为 JSON 树叶子行绑定右键菜单
+   * 为 JSON 树行绑定右键菜单（叶子行与 Object/Array 行）
    */
-  function bindJsonLeafContextMenu(lineEl, key, value) {
-    lineEl.addEventListener('contextmenu', (e) => {
+  function bindJsonRowContextMenu(rowEl, key, value) {
+    rowEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
       showJsonNodeContextMenu(e.clientX, e.clientY, key, value);
     });
   }
 
+  /** @deprecated 使用 bindJsonRowContextMenu */
+  function bindJsonLeafContextMenu(lineEl, key, value) {
+    bindJsonRowContextMenu(lineEl, key, value);
+  }
+
   global.NeJsonContextMenu = {
     showJsonNodeContextMenu,
+    bindJsonRowContextMenu,
     bindJsonLeafContextMenu,
-    hideMenu
+    hideMenu,
+    isComplexValue,
+    resolvePopupData,
+    valueToCopyString
   };
 })(typeof window !== 'undefined' ? window : self);

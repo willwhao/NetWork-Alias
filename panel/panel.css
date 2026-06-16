@@ -1177,6 +1177,10 @@ body {
   user-select: none;
   padding: 2px 0;
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
 }
 
 .jt-toggle {
@@ -1206,19 +1210,40 @@ body {
 .jt-leaf {
   padding: 2px 0 2px 14px;
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+}
+
+.jt-json-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.jt-leaf:hover .jt-json-action,
+.jt-summary:hover .jt-json-action {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /*
- * 搜索命中：仅叶子键值行（.jt-leaf）铺黄底；用 ::before 拉通整行，不改变父级布局
- * 避免 Object/Array 容器行或负 margin 造成「rows / 0: Object 整片发黄」
+ * 搜索命中：叶子键值行与 Object/Array 行铺黄底
  */
-.jt-leaf.jt-row-hit {
+.jt-leaf.jt-row-hit,
+.jt-summary.jt-row-hit {
   position: relative;
   z-index: 0;
   background: transparent;
 }
 
-.jt-leaf.jt-row-hit::before {
+.jt-leaf.jt-row-hit::before,
+.jt-summary.jt-row-hit::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -1230,13 +1255,10 @@ body {
   pointer-events: none;
 }
 
-.jt-leaf.jt-row-hit-current::before {
+.jt-leaf.jt-row-hit-current::before,
+.jt-summary.jt-row-hit-current::before {
   background-color: #fff59d;
   box-shadow: inset 0 0 0 1px #ff9800;
-}
-
-.jt-summary {
-  background: #fff;
 }
 
 .jt-btn-parse,
@@ -1254,7 +1276,7 @@ body {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 9999;
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1269,6 +1291,17 @@ body {
   display: flex;
   flex-direction: column;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+.jt-popup-toolbar {
+  border-bottom: 1px solid #eee;
+  flex-shrink: 0;
+}
+
+.jt-popup-toolbar input[type='text'] {
+  flex: 1;
+  min-width: 100px;
+  max-width: 280px;
 }
 
 .jt-popup-header {
