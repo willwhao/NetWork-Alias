@@ -15,7 +15,9 @@
     saveAliasForRequest,
     mergeAliases,
     loadSettings,
-    saveSettings
+    saveSettings,
+    setAliasProxyPrefix,
+    normalizeProxyPrefix
   } = NeStorage;
 
   const { extractAliasesFromImport } = NeImportAliases;
@@ -106,6 +108,8 @@
   let draggingColumnId = null;
   /** 全字匹配（顶部 URL 过滤与详情 JSON 搜索共用，持久化） */
   let wholeWordMatch = false;
+  /** 开发代理前缀（如 /dev-api），导出 JSON 字段 proxy */
+  let proxyPrefix = '';
   /** 重发草稿与编辑状态 */
   const replayDrafts = new Map();
   const replayEditState = new Map();
@@ -118,6 +122,7 @@
   const btnClear = document.getElementById('btnClear');
   const btnExport = document.getElementById('btnExport');
   const btnImportAliases = document.getElementById('btnImportAliases');
+  const proxyPrefixInput = document.getElementById('proxyPrefixInput');
   const preserveLogEl = document.getElementById('preserveLog');
   const btnCloseSplit = document.getElementById('btnCloseSplit');
   const tableWrap = document.getElementById('tableWrap');
@@ -148,6 +153,8 @@
   const searchPrev = document.getElementById('searchPrev');
   const searchNext = document.getElementById('searchNext');
   const importFile = document.getElementById('importFile');
+  const importLoadingOverlay = document.getElementById('importLoadingOverlay');
+  const importLoadingText = document.getElementById('importLoadingText');
 
   /**
    * 初始化：加载设置与别名，绑定事件，开始监听网络
@@ -165,6 +172,9 @@
     sortDirection = settings.sortDirection || null;
     bodySubTab = normalizeBodySubTab(activeTab, settings.bodySubTab);
     wholeWordMatch = !!settings.wholeWordMatch;
+    proxyPrefix = settings.proxyPrefix || '';
+    setAliasProxyPrefix(proxyPrefix);
+    if (proxyPrefixInput) proxyPrefixInput.value = proxyPrefix;
     preserveLogEl.checked = preserveLog;
     syncWholeWordCheckboxes();
     applySidebarWidth(sidebarWidth);
@@ -283,6 +293,15 @@
     btnExport.addEventListener('click', exportData);
     btnImportAliases.addEventListener('click', () => importFile.click());
     importFile.addEventListener('change', onImportAliases);
+    if (proxyPrefixInput) {
+      proxyPrefixInput.addEventListener('change', onProxyPrefixChange);
+      proxyPrefixInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          proxyPrefixInput.blur();
+        }
+      });
+    }
 
     preserveLogEl.addEventListener('change', () => {
       preserveLog = preserveLogEl.checked;
@@ -1470,6 +1489,7 @@
     const payload = {
       exportedAt: new Date().toISOString(),
       version: '1.7.2',
+      ...(proxyPrefix ? { proxy: proxyPrefix } : {}),
       aliases,
       records: records.map((r) => ({
         name: r.name,
@@ -1495,30 +1515,90 @@
     URL.revokeObjectURL(a.href);
   }
 
+  function setImportLoading(visible, message) {
+    if (!importLoadingOverlay) return;
+    importLoadingOverlay.hidden = !visible;
+    if (importLoadingText && message) importLoadingText.textContent = message;
+  }
+
+  /** 让浏览器先绘制 loading 再执行重任务 */
+  function yieldToPaint() {
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+  }
+
+  async function applyProxyPrefix(nextRaw) {
+    proxyPrefix = normalizeProxyPrefix(nextRaw);
+    setAliasProxyPrefix(proxyPrefix);
+    if (proxyPrefixInput && proxyPrefixInput.value !== proxyPrefix) {
+      proxyPrefixInput.value = proxyPrefix;
+    }
+    await saveSettings({ proxyPrefix });
+    applyAliasesToRecords(records, aliases);
+    render();
+  }
+
+  function onProxyPrefixChange() {
+    applyProxyPrefix(proxyPrefixInput ? proxyPrefixInput.value : '');
+  }
+
   function onImportAliases(e) {
     const file = e.target.files[0];
     if (!file) return;
+    setImportLoading(true, '正在读取文件…');
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const json = JSON.parse(reader.result);
+        if (!extractAliasesFromImport || !buildAliasKey) {
+          throw new Error('导入模块未加载，请重新加载扩展后重试');
+        }
+        await yieldToPaint();
+        setImportLoading(true, '正在解析 JSON…');
+        let text = String(reader.result || '');
+        if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+        const json = JSON.parse(text);
+        if ('proxy' in json) {
+          await applyProxyPrefix(json.proxy);
+        }
+        await yieldToPaint();
+        setImportLoading(true, '正在合并别名…');
         const imported = extractAliasesFromImport(json, buildAliasKey);
         const count = Object.keys(imported).length;
-        if (!count) throw new Error('no aliases found');
+        if (!count) {
+          const aliasKeys = json.aliases && typeof json.aliases === 'object'
+            ? Object.keys(json.aliases).length
+            : 0;
+          throw new Error(
+            aliasKeys
+              ? `未提取到有效别名（文件中 aliases 有 ${aliasKeys} 项）`
+              : '未找到 aliases 或带别名的 records'
+          );
+        }
 
         aliases = await mergeAliases(imported);
+        await yieldToPaint();
+        setImportLoading(true, '正在刷新列表…');
         applyAliasesToRecords(records, aliases);
         render();
+        setImportLoading(false);
         alert(`别名导入成功，共 ${count} 条`);
       } catch (err) {
+        setImportLoading(false);
         console.error('import aliases failed', err);
+        const detail = err && err.message ? err.message : String(err);
         alert(
-          '导入失败：支持本插件完整导出 JSON（可只修改 records 中的 alias）、顶层 aliases 对象，或 { "GET https://.../path": "说明" } 格式'
+          `导入失败：${detail}\n\n支持格式：完整导出 JSON（含 aliases）、{ "aliases": {...} }、或 { "GET /path": "说明" }`
         );
       }
       importFile.value = '';
     };
-    reader.readAsText(file);
+    reader.onerror = () => {
+      setImportLoading(false);
+      alert('读取文件失败，请重试');
+      importFile.value = '';
+    };
+    reader.readAsText(file, 'UTF-8');
   }
 
   function escapeHtml(s) {

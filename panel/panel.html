@@ -20,6 +20,10 @@
       <button type="button" class="btn-icon" id="btnClear" title="清空记录">⊘</button>
       <button type="button" class="btn-icon" id="btnExport" title="导出记录与别名">⬇</button>
       <button type="button" class="btn-icon" id="btnImportAliases" title="导入别名 JSON">⬆</button>
+      <label class="proxy-prefix-wrap" title="开发代理前缀；别名匹配时会去掉此前缀（如 Vite 的 /dev-api）">
+        代理
+        <input type="text" id="proxyPrefixInput" placeholder="/dev-api" spellcheck="false">
+      </label>
       <label>
         <input type="checkbox" id="preserveLog">
         保留记录
@@ -96,6 +100,13 @@
     </div>
 
     <div class="status-bar" id="statusBar">0 / 0 记录</div>
+
+    <div class="import-loading-overlay" id="importLoadingOverlay" hidden>
+      <div class="import-loading-box">
+        <div class="import-loading-spinner" aria-hidden="true"></div>
+        <div class="import-loading-text" id="importLoadingText">正在导入…</div>
+      </div>
+    </div>
   </div>
 
   <input type="file" id="importFile" accept=".json" hidden>

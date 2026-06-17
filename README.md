@@ -89,15 +89,68 @@ Chrome / Edge 开发者工具扩展：在 DevTools 中新增 **Network Alias** �
 - **第二行**：已保存的别名；无别名时显示「双击设置别名」
 - 清空别名：编辑时删光文字后回车或失焦即可
 
+### 导出 JSON 文件结构
+
+点 **⬇ 导出** 得到的文件大致如下：
+
+```json
+{
+  "exportedAt": "2026-06-17T06:42:45.845Z",
+  "version": "1.7.2",
+  "proxy": "/dev-api",
+  "aliases": {
+    "GET /system/user/getInfo": "用户信息",
+    "GET /system/menu/getRouters": "获取路由菜单信息"
+  },
+  "records": [
+    {
+      "name": "getInfo",
+      "path": "/system/user/getInfo",
+      "alias": "用户信息",
+      "aliasKey": "GET /system/user/getInfo",
+      "url": "http://192.168.11.18/dev-api/system/user/getInfo",
+      "method": "GET",
+      "status": 200
+    }
+  ]
+}
+```
+
+| 字段 | 作用 | 是否写入 chrome.storage |
+|------|------|-------------------------|
+| **`aliases`** | 别名主表（键 → 说明），键为 `方法 + 路径`，不含 IP/端口 | ✅ **导入时写入** |
+| **`records`** | 当前会话捕获的请求快照（列表展示用） | ❌ 不持久化，仅用于对照 |
+| `records[].alias` | 该条请求当时的别名副本 | 见下方导入规则 |
+| `records[].aliasKey` | 规范化键，如 `GET /system/user/getInfo` | 辅助匹配 |
+| `exportedAt` / `version` | 导出时间与插件版本 | 忽略 |
+| **`proxy`** | 开发代理前缀（如 Vite 的 `/dev-api`） | ✅ **导入时写入设置** |
+
+**真正持久化的是 `aliases` 对象**（存于 `chrome.storage.local` 的 `networkExplorerAliases`）。`records` 只是导出时的请求列表快照，换环境后 URL 会变，一般**不必改**。
+
+**别名键与匹配**：键为 `方法 + 路径`（不含 IP/端口/query）。配置了 **`proxy`** 后，匹配时会自动去掉该前缀，例如 `"GET /system/dict/data/list"` 可匹配实际请求 `/dev-api/system/dict/data/list`。工具栏「代理」输入框与 JSON 中的 `proxy` 字段同步；也可在导出文件中手动添加 `"proxy": "/dev-api"` 后导入。
+
+### 导入时改哪里？
+
+| 你想做的事 | 改哪里 |
+|------------|--------|
+| **批量改别名（推荐）** | 只改顶层 **`aliases`** 里的值 |
+| 只改某几条且文件很大 | 改对应 **`records[].alias`**（与 `aliasKey` 一致） |
+| 最小备份文件 | 只保留 `{ "aliases": { ... } }`，删掉 `records` |
+
+**导入优先级（当前版本）**：先读 `records` 中有别名的项，再读 **`aliases` — 同键时 `aliases` 覆盖 `records`**。  
+因此批量改别名请改 **`aliases`**；若只改 `records` 而 `aliases` 里仍是旧值，导入后以 **`aliases` 为准**。
+
 ### 导入格式
 
-支持以下 JSON（可并存，**records 中的 alias 优先**）：
+支持以下 JSON：
 
-1. 本插件完整导出文件（可只改 `records[].alias` 或 `aliases`）
-2. `{ "aliases": { "GET https://host/path": "说明" } }`
-3. `{ "GET https://host/path": "说明" }` 纯映射
+1. 本插件完整导出文件（**推荐只改 `aliases`**）
+2. `{ "aliases": { "GET /path": "说明" } }`
+3. `{ "GET /path": "说明" }` 纯映射
 
 示例：[`aliases.example.json`](aliases.example.json)
+
+导入时会显示 **加载中** 提示（大文件解析可能需要数秒）。
 
 ---
 

@@ -117,6 +117,35 @@
     return toolbar;
   }
 
+  /** 行内操作按钮 SVG（14×14，currentColor 随 hover 变色） */
+  const JT_ACTION_ICONS = {
+    copy:
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="7.5" height="8.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M4 4.5h7.5v8.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    format:
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.2c-.7 0-1 .35-1 .95s.3.95 1 .95h.25V4.2H4.5zm7 0v1.9h.25c.7 0 1-.35 1-.95s-.3-.95-1-.95H11.5z" fill="currentColor"/><path d="M9 7.5H3.5M9 10.5H3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    popup:
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="5" width="8" height="8.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M8 2.5h5.5v5.5M13.5 2.5L8 8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+
+  /**
+   * @param {string} className
+   * @param {string} title
+   * @param {'copy'|'format'|'popup'} icon
+   * @param {(ev: MouseEvent) => void} onClick
+   */
+  function createJsonActionButton(className, title, icon, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `jt-action-btn ${className}`;
+    btn.title = title;
+    btn.innerHTML = JT_ACTION_ICONS[icon] || '';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onClick(e);
+    });
+    return btn;
+  }
+
   /**
    * 行内快捷操作：复制 / 格式化复制 / 弹窗解析（与外层一致）
    */
@@ -124,40 +153,25 @@
     const actions = document.createElement('span');
     actions.className = 'jt-json-action';
 
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'jt-btn-copy';
-    copyBtn.title = '复制 Value';
-    copyBtn.textContent = '⎘';
-    copyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      navigator.clipboard.writeText(valueToCopyString(value));
-    });
-    actions.appendChild(copyBtn);
+    actions.appendChild(
+      createJsonActionButton('jt-btn-copy', '复制 Value', 'copy', () => {
+        navigator.clipboard.writeText(valueToCopyString(value));
+      })
+    );
 
     const popupData = resolvePopupData ? resolvePopupData(value) : null;
     if (popupData !== null) {
-      const fmtBtn = document.createElement('button');
-      fmtBtn.type = 'button';
-      fmtBtn.className = 'jt-btn-fmt';
-      fmtBtn.title = '复制格式化后的值';
-      fmtBtn.textContent = '{}';
-      fmtBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        navigator.clipboard.writeText(JSON.stringify(popupData, null, 2));
-      });
-      actions.appendChild(fmtBtn);
+      actions.appendChild(
+        createJsonActionButton('jt-btn-fmt', '复制格式化后的值', 'format', () => {
+          navigator.clipboard.writeText(JSON.stringify(popupData, null, 2));
+        })
+      );
 
-      const parseBtn = document.createElement('button');
-      parseBtn.type = 'button';
-      parseBtn.className = 'jt-btn-parse';
-      parseBtn.title = '查看格式化后的值（弹窗）';
-      parseBtn.textContent = '{ }';
-      parseBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        showJsonPopup(key || 'data', popupData);
-      });
-      actions.appendChild(parseBtn);
+      actions.appendChild(
+        createJsonActionButton('jt-btn-parse', '查看格式化后的值（弹窗）', 'popup', () => {
+          showJsonPopup(key || 'data', popupData);
+        })
+      );
     }
 
     parent.appendChild(actions);

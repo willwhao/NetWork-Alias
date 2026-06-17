@@ -15,24 +15,28 @@
       return map;
     }
 
-    // 1. 顶层 aliases 对象（键规范化为 METHOD + 去 ID 路径）
-    if (json.aliases && typeof json.aliases === 'object' && !Array.isArray(json.aliases)) {
-      mergeAliasObject(map, json.aliases, buildAliasKey);
-    }
-
-    // 2. records 数组（导出后改 alias 再导入 — records 覆盖 aliases）
+    // 1. records 数组（先写入，供无 aliases 段时使用）
     if (Array.isArray(json.records)) {
       json.records.forEach((r) => {
         if (!r || typeof r !== 'object') return;
-        let key = r.aliasKey;
-        if (!key && r.url) {
-          key = buildAliasKey(r.method || 'GET', r.url);
-        }
-        const alias = r.alias;
-        if (key && typeof alias === 'string' && alias.trim()) {
-          map[key] = alias.trim();
+        try {
+          let key = r.aliasKey;
+          if (!key && r.url) {
+            key = buildAliasKey(r.method || 'GET', r.url);
+          }
+          const alias = r.alias;
+          if (key && typeof alias === 'string' && alias.trim()) {
+            map[key] = alias.trim();
+          }
+        } catch (err) {
+          console.warn('import alias skip record:', r.url, err);
         }
       });
+    }
+
+    // 2. 顶层 aliases 对象（后写入，覆盖同键 records — 批量改别名请改这里）
+    if (json.aliases && typeof json.aliases === 'object' && !Array.isArray(json.aliases)) {
+      mergeAliasObject(map, json.aliases, buildAliasKey);
     }
 
     // 3. 纯别名映射文件 { "GET https://.../api": "说明" }
@@ -41,6 +45,7 @@
       'records',
       'exportedAt',
       'version',
+      'proxy',
       'name',
       'description'
     ]);
@@ -73,11 +78,14 @@
     return buildAliasKey(method, url);
   }
 
-  function mergeAliasObject(target, source, buildAliasKey) {
-    Object.entries(source).forEach(([k, v]) => {
-      if (typeof v === 'string' && v.trim()) {
-        const normKey = buildAliasKey ? normalizeImportAliasKey(k, buildAliasKey) : k;
-        target[normKey] = v.trim();
+  function mergeAliasObject(target, source, buildAliasKeyFn) {
+    Object.entries(source || {}).forEach(([k, v]) => {
+      if (typeof v !== 'string' || !v.trim()) return;
+      try {
+        const normKey = buildAliasKeyFn ? normalizeImportAliasKey(k, buildAliasKeyFn) : k;
+        if (normKey) target[normKey] = v.trim();
+      } catch (err) {
+        console.warn('import alias skip key:', k, err);
       }
     });
   }

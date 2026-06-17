@@ -9,6 +9,59 @@
   const SETTINGS_KEY = 'networkExplorerSettings';
   const HTTP_METHOD_RE = /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(.+)$/i;
 
+  /** @type {string} 开发代理前缀，如 /dev-api；匹配与保存别名时会从路径中剥离 */
+  let aliasProxyPrefix = '';
+
+  /**
+   * @param {string} prefix 如 /dev-api 或 dev-api
+   * @returns {string}
+   */
+  function normalizeProxyPrefix(prefix) {
+    const s = String(prefix || '').trim();
+    if (!s) return '';
+    let p = s;
+    if (!p.startsWith('/')) p = `/${p}`;
+    if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+    return p;
+  }
+
+  /** @param {string} prefix */
+  function setAliasProxyPrefix(prefix) {
+    aliasProxyPrefix = normalizeProxyPrefix(prefix);
+  }
+
+  /** @returns {string} */
+  function getAliasProxyPrefix() {
+    return aliasProxyPrefix;
+  }
+
+  /**
+   * 从 pathname 去掉配置的代理前缀
+   * @param {string} pathname
+   * @param {string} [proxyPrefix]
+   * @returns {string}
+   */
+  function stripProxyPrefix(pathname, proxyPrefix) {
+    const proxy = normalizeProxyPrefix(proxyPrefix != null ? proxyPrefix : aliasProxyPrefix);
+    if (!proxy || !pathname) return pathname || '/';
+    if (pathname === proxy) return '/';
+    const withSlash = `${proxy}/`;
+    if (pathname.startsWith(withSlash)) {
+      const rest = pathname.slice(withSlash.length);
+      return rest ? `/${rest}` : '/';
+    }
+    return pathname;
+  }
+
+  /**
+   * 别名用规范化路径：去动态 ID + 去代理前缀
+   * @param {string} pathname
+   * @returns {string}
+   */
+  function canonicalizePathnameForAlias(pathname) {
+    return stripProxyPrefix(normalizePathnameForAlias(pathname));
+  }
+
   /**
    * 判断路径段是否为常见的动态 ID（非语义路径，如 list、file）
    * @param {string} segment
@@ -108,12 +161,15 @@
    */
   function buildAliasKey(method, url) {
     const m = (method || 'GET').toUpperCase();
+    const raw = String(url || '').trim();
     try {
-      const u = new URL(url);
-      const normalizedPath = normalizePathnameForAlias(u.pathname);
+      const u = /^https?:\/\//i.test(raw) || /^chrome-extension:\/\//i.test(raw)
+        ? new URL(raw)
+        : new URL(raw, 'http://alias.local');
+      const normalizedPath = canonicalizePathnameForAlias(u.pathname);
       return `${m} ${normalizedPath}`;
     } catch {
-      return `${m} ${url}`;
+      return `${m} ${raw}`;
     }
   }
 
@@ -141,7 +197,7 @@
       const u = new URL(url);
       return {
         method: (method || 'GET').toUpperCase(),
-        pathname: normalizePathnameForAlias(u.pathname)
+        pathname: canonicalizePathnameForAlias(u.pathname)
       };
     } catch {
       return null;
@@ -149,7 +205,30 @@
   }
 
   /**
-   * 从别名表查找：优先新键；回退匹配任意旧键（含不同 IP 的 origin 键）
+   * 路径是否可视为同一接口（精确相等，或一方为另一方的路径后缀）
+   * 例：/dev-api/system/dict/data/list ↔ /system/dict/data/list（代理前缀差异）
+   * @param {string} requestPathname
+   * @param {string} aliasPathname
+   * @returns {boolean}
+   */
+  function pathnamesAliasCompatible(requestPathname, aliasPathname) {
+    if (requestPathname === aliasPathname) return true;
+    if (!aliasPathname || aliasPathname === '/') return false;
+
+    function endsAtSegmentBoundary(full, suffix) {
+      if (full.length < suffix.length || !full.endsWith(suffix)) return false;
+      if (full.length === suffix.length) return true;
+      return full[full.length - suffix.length - 1] === '/';
+    }
+
+    return (
+      endsAtSegmentBoundary(requestPathname, aliasPathname) ||
+      endsAtSegmentBoundary(aliasPathname, requestPathname)
+    );
+  }
+
+  /**
+   * 从别名表查找：优先精确键；回退按路径后缀匹配（代理前缀 / 旧键格式）
    * @param {Record<string, string>} aliases
    * @param {string} method
    * @param {string} url
@@ -167,16 +246,34 @@
       return { aliasKey, alias: '' };
     }
 
+    let best = null;
+    let bestPathLen = -1;
+
     for (const [k, v] of Object.entries(map)) {
       if (!v) continue;
       const parsed = parseAliasKey(k);
-      if (
-        parsed &&
-        parsed.method === identity.method &&
-        parsed.pathname === identity.pathname
-      ) {
+      if (!parsed || parsed.method !== identity.method) continue;
+
+      if (parsed.pathname === identity.pathname) {
         return { aliasKey, alias: v };
       }
+
+      const aliasCanonical = canonicalizePathnameForAlias(parsed.pathname);
+      if (aliasCanonical === identity.pathname) {
+        return { aliasKey, alias: v };
+      }
+
+      if (!pathnamesAliasCompatible(identity.pathname, aliasCanonical)) continue;
+
+      const pathLen = aliasCanonical.length;
+      if (pathLen > bestPathLen) {
+        bestPathLen = pathLen;
+        best = v;
+      }
+    }
+
+    if (best) {
+      return { aliasKey, alias: best };
     }
 
     return { aliasKey, alias: '' };
@@ -263,12 +360,14 @@
       const trimmed = (alias || '').trim();
 
       if (identity) {
+        const canonicalRequest = identity.pathname;
         Object.keys(map).forEach((k) => {
           const parsed = parseAliasKey(k);
+          if (!parsed || parsed.method !== identity.method) return;
+          const canonicalKey = canonicalizePathnameForAlias(parsed.pathname);
           if (
-            parsed &&
-            parsed.method === identity.method &&
-            parsed.pathname === identity.pathname
+            canonicalKey === canonicalRequest ||
+            pathnamesAliasCompatible(canonicalRequest, canonicalKey)
           ) {
             delete map[k];
           }
@@ -329,7 +428,9 @@
           sortDirection: s.sortDirection || null,
           bodySubTab: ['preview', 'raw', 'replay'].includes(s.bodySubTab) ? s.bodySubTab : 'preview',
           /** 全字匹配（URL 过滤与 JSON 节点搜索共用） */
-          wholeWordMatch: !!s.wholeWordMatch
+          wholeWordMatch: !!s.wholeWordMatch,
+          /** 开发代理前缀（Vite 等），导出 JSON 字段名为 proxy */
+          proxyPrefix: normalizeProxyPrefix(s.proxyPrefix)
         });
       });
     });
@@ -375,6 +476,11 @@
     lookupAlias,
     applyAliasesToRecords,
     normalizePathnameForAlias,
+    canonicalizePathnameForAlias,
+    normalizeProxyPrefix,
+    setAliasProxyPrefix,
+    getAliasProxyPrefix,
+    stripProxyPrefix,
     isDynamicPathSegment,
     extractDisplayName,
     extractUrlPath,
