@@ -19,6 +19,14 @@
     "description": "🖼️ 扩展图标",
     "tooltip": "16 / 48 / 128 尺寸图标资源"
   },
+  "docs": {
+    "description": "📚 文档资源",
+    "tooltip": "说明文档配套资源"
+  },
+  "docs/images": {
+    "description": "🖼️ 说明图例",
+    "tooltip": "README 等说明文件中的截图与示意图"
+  },
   "icons/icon16.png": {
     "description": "图标 16px",
     "tooltip": "工具栏与小尺寸展示"
@@ -106,6 +114,10 @@
   "panel/lib/json-tree.js": {
     "description": "🌲 JSON 树查看器",
     "tooltip": "折叠树、节点搜索、按行高亮、内嵌 JSON 弹窗"
+  },
+  "panel/lib/json-table.js": {
+    "description": "📊 JSON 表格预览",
+    "tooltip": "对象数组识别、树形/表格切换、只读数据表"
   },
   "folder-alias.json": {
     "description": "🏷️ 目录别名（公共）",

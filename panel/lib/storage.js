@@ -430,7 +430,9 @@
           /** 全字匹配（URL 过滤与 JSON 节点搜索共用） */
           wholeWordMatch: !!s.wholeWordMatch,
           /** 开发代理前缀（Vite 等），导出 JSON 字段名为 proxy */
-          proxyPrefix: normalizeProxyPrefix(s.proxyPrefix)
+          proxyPrefix: normalizeProxyPrefix(s.proxyPrefix),
+          /** JSON Preview：树形 / 表格（有对象数组时可用） */
+          jsonPreviewMode: s.jsonPreviewMode === 'table' ? 'table' : 'tree'
         });
       });
     });

@@ -23,7 +23,7 @@
     document.addEventListener('click', hideMenu);
     document.addEventListener('contextmenu', (e) => {
       if (menuEl.contains(e.target)) return;
-      if (e.target.closest('.jt-leaf, .jt-summary')) return;
+      if (e.target.closest('.jt-leaf, .jt-summary, .jt-data-table td')) return;
       hideMenu();
     });
     return menuEl;

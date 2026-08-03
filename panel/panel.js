@@ -175,6 +175,9 @@
     proxyPrefix = settings.proxyPrefix || '';
     setAliasProxyPrefix(proxyPrefix);
     if (proxyPrefixInput) proxyPrefixInput.value = proxyPrefix;
+    if (typeof NeJsonTable !== 'undefined') {
+      NeJsonTable.setPreferredJsonViewMode(settings.jsonPreviewMode || 'tree');
+    }
     preserveLogEl.checked = preserveLog;
     syncWholeWordCheckboxes();
     applySidebarWidth(sidebarWidth);
@@ -968,11 +971,29 @@
     } else if (activeTab === 'response' || activeTab === 'request') {
       if (bodySubTab !== 'raw' && record) {
         const mode = NeContentRenderer.getContentViewMode(record, activeTab);
-        show = usesJsonTree(mode);
+        show = usesJsonTree(mode) && !!jsonViewer;
       }
     }
     detailToolbar.classList.toggle('hidden', !show);
   }
+
+  /**
+   * 树/表切换后同步搜索工具栏（由 json-table 回调）
+   * @param {{ jsonViewer?: object|null, viewMode?: string }} result
+   */
+  function onJsonViewChanged(result) {
+    jsonViewer = (result && result.jsonViewer) || null;
+    if (jsonViewer && typeof jsonViewer.setSearchOptions === 'function') {
+      jsonViewer.setSearchOptions(getJsonSearchOptions());
+      updateSearchCount();
+    } else {
+      searchCount.textContent = '0个结果';
+    }
+    const r = getSelectedRecord();
+    if (r) updateDetailToolbarVisibility(r);
+  }
+
+  window.NePanelHooks = { onJsonViewChanged };
 
   /**
    * 生成单元格 HTML
@@ -1445,6 +1466,7 @@
         jsonViewer.setSearchOptions(getJsonSearchOptions());
         updateSearchCount();
       } else {
+        jsonViewer = null;
         searchCount.textContent = '0个结果';
       }
       updateDetailToolbarVisibility(r);

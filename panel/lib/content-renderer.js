@@ -246,10 +246,15 @@
             ? record.requestBody
             : tryParseJson(raw) ?? raw;
 
-      if (typeof data === 'object' && data !== null && global.JsonTreeViewer) {
-        const viewer = new global.JsonTreeViewer(container);
-        viewer.setData(data);
-        return { mode, jsonViewer: viewer };
+      if (typeof data === 'object' && data !== null) {
+        if (global.NeJsonTable && global.NeJsonTable.renderJsonWithViewToggle) {
+          return global.NeJsonTable.renderJsonWithViewToggle(container, data);
+        }
+        if (global.JsonTreeViewer) {
+          const viewer = new global.JsonTreeViewer(container);
+          viewer.setData(data);
+          return { mode, jsonViewer: viewer };
+        }
       }
       renderPre(container, raw, 'content-json-fallback');
       return { mode: 'text' };
