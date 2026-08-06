@@ -29,12 +29,12 @@
         保留记录
       </label>
       <div class="toolbar-right">
-        <span>版本: 1.7.2</span>
+        <span>版本: 1.7.3</span>
       </div>
     </div>
     <div class="resource-filters" id="resourceFilters" role="tablist" aria-label="资源类型过滤"></div>
     <div class="hint-bar">
-      请求内容 Tab 可编辑参数/请求头后「重新发送」；调用链可点击定位 Sources。
+      请求内容 Tab 可编辑参数/请求头后「重新发送」；调用链可点击定位 Sources；JSON格式化可美化/压缩调试数据。
     </div>
 
     <div class="main-area">
@@ -68,6 +68,7 @@
             <button type="button" data-tab="responseHeaders">响应头</button>
             <button type="button" data-tab="requestHeaders">请求头</button>
             <button type="button" data-tab="initiator">调用链</button>
+            <button type="button" data-tab="jsonFormat">JSON格式化</button>
             </div>
           </div>
           <div class="detail-toolbar" id="detailToolbar">
@@ -127,6 +128,7 @@
   <script src="lib/json-context-menu.js"></script>
   <script src="lib/json-tree.js"></script>
   <script src="lib/json-table.js"></script>
+  <script src="lib/json-formatter.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

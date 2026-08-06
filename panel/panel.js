@@ -75,6 +75,7 @@
     renderRawBody,
     getRawBodyText
   } = NeContentRenderer;
+  const { renderJsonFormatter } = NeJsonFormatter;
 
   /** @type {Array<object>} 已捕获请求记录 */
   let records = [];
@@ -1386,6 +1387,22 @@
     jsonViewer = null;
 
     const r = prev || getSelectedRecord();
+
+    // JSON 格式化：无选中记录也可粘贴使用
+    if (activeTab === 'jsonFormat') {
+      if (detailToolbar) detailToolbar.classList.add('hidden');
+      if (bodySubRow) bodySubRow.hidden = true;
+      hideBodyActionBar(bodyActionBar);
+      if (pathHint) {
+        pathHint.hidden = false;
+        pathHint.textContent = r ? r.url : '粘贴 JSON 或载入当前请求体/响应体';
+        pathHint.title = r ? r.url : '';
+      }
+      renderJsonFormatter(detailContent, r, { onToast: showCopyToast });
+      searchCount.textContent = '0个结果';
+      return;
+    }
+
     if (!r) {
       detailContent.textContent = '请选择一条记录';
       if (detailToolbar) detailToolbar.classList.add('hidden');
@@ -1510,7 +1527,7 @@
   function exportData() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      version: '1.7.2',
+      version: '1.7.3',
       ...(proxyPrefix ? { proxy: proxyPrefix } : {}),
       aliases,
       records: records.map((r) => ({

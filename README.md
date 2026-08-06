@@ -104,6 +104,18 @@ JSON Preview 识别到对象数组时，可在 **树形 | 表格** 间切换：
 
 ---
 
+### 8. JSON 格式化
+
+详情 Tab **JSON格式化**（在「调用链」右侧）：左原文 / 右美化高亮，方便调试时查看任意 JSON。
+
+- 选中请求后默认灌入响应体（无则请求体）；也可点「载入响应 / 载入请求」或手动粘贴
+- 支持格式化、压缩、清空、复制、下载；「保留转义」关闭后会尝试展开字符串内嵌套 JSON
+- 无选中记录时也可单独粘贴使用
+
+<!-- ![JSON格式化](docs/images/json-formatter.png) -->
+
+---
+
 ### 配图文件清单（方便你对照粘贴）
 
 | 文件名 | 对应章节 | 状态 |
@@ -116,6 +128,7 @@ JSON Preview 识别到对象数组时，可在 **树形 | 表格** 间切换：
 | `docs/images/replay.png` | 请求重发 | 待补充 |
 | `docs/images/import-export.png` | 导出导入 | 待补充 |
 | `docs/images/initiator.png` | 调用链（可选） | 待补充 |
+| `docs/images/json-formatter.png` | JSON 格式化（可选） | 待补充 |
 
 放好文件后：找到对应章节上方的 `<!-- ![…](…) -->`，去掉注释即可显示图片。
 
@@ -127,8 +140,9 @@ JSON Preview 识别到对象数组时，可在 **树形 | 表格** 间切换：
 |------|------|
 | 网络捕获 | 自动记录 XHR/Fetch |
 | 请求列表 | 名称 + Path + 别名；失败红字；业务码列 |
-| 详情面板 | 概要、响应/请求内容与头、调用链 |
+| 详情面板 | 概要、响应/请求内容与头、调用链、JSON格式化 |
 | JSON 树 / 表格 | Preview 树形折叠；对象数组可切表格 |
+| JSON 格式化 | 左原文右美化高亮；压缩/复制/下载；可载入请求或响应体 |
 | 接口别名 | 方法 + 路径持久化；动态 ID 剥离 |
 | 代理前缀 | 工具栏 / 导出 JSON 的 `proxy` |
 | 过滤与搜索 | URL/别名过滤；JSON/表格单元格搜索 |
@@ -172,7 +186,7 @@ JSON Preview 识别到对象数组时，可在 **树形 | 表格** 间切换：
 ```json
 {
   "exportedAt": "2026-06-17T06:42:45.845Z",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "proxy": "/dev-api",
   "aliases": {
     "GET /system/user/getInfo": "用户信息"
@@ -259,7 +273,7 @@ netWork_alias/
 │   └── images/                 # README 配图（见上表）
 ├── panel/
 │   ├── panel.html / panel.css / panel.js
-│   └── lib/                    # storage、json-tree、json-table、replay-… 等
+│   └── lib/                    # storage、json-tree、json-table、json-formatter、replay-… 等
 ├── folder-alias.json
 ├── private-folder-alias.json
 └── aliases.example.json
@@ -271,14 +285,15 @@ netWork_alias/
 
 | 项目 | 值 |
 |------|-----|
-| 当前版本 | **1.7.2** |
-| 面板内显示 | 1.7.2（工具栏） |
+| 当前版本 | **1.7.3** |
+| 面板内显示 | 1.7.3（工具栏） |
 
 <details>
 <summary>更新记录（1.5.x – 1.7.x）</summary>
 
 | 版本 | 变更摘要 |
 |------|----------|
+| **1.7.3** | 详情新增「JSON格式化」Tab：双栏美化高亮、压缩/复制/下载、载入请求或响应体 |
 | **1.7.2** | 重发 Tab 支持编辑完整 Request URL；与 Query 表双向同步 |
 | **1.7.1** | Preview 恢复 JsonTree；重发独立子 Tab |
 | **1.7.0** | 调用链增强；请求重发 |

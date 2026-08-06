@@ -119,6 +119,10 @@
     "description": "📊 JSON 表格预览",
     "tooltip": "对象数组识别、树形/表格切换、只读数据表"
   },
+  "panel/lib/json-formatter.js": {
+    "description": "🧩 JSON 格式化面板",
+    "tooltip": "左原文右美化高亮；压缩/复制/下载；可载入请求或响应体"
+  },
   "folder-alias.json": {
     "description": "🏷️ 目录别名（公共）",
     "tooltip": "VS Code Folder Alias 插件共享配置，可提交仓库"
